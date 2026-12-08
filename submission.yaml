@@ -1,0 +1,12 @@
+# ple-recall-harness — DRAFT submission.yaml (M0, not yet submitted)
+#
+# model_api is the model the Stage 2 evaluator will call through its proxy.
+# Dev artifacts may be generated with a local/personal model and model_api
+# switched to the google-cloud target before commit — the Kaggle rules say
+# explicitly that this does not disqualify the entry.
+name: ple-recall-harness
+model_api: google-cloud/gemini-3.8-flash
+install: >-
+  uv venv --python 3.12 /opt/harness/venv
+  && uv pip install --python /opt/harness/venv/bin/python -r {src}/requirements.txt
+serve: /opt/harness/venv/bin/python {src}/serve.py
