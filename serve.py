@@ -1,0 +1,636 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Plan-work-verify harness running three specialized agent roles per task.
+
+Fork of the PLE sample `plan-verify` (Apache-2.0) with PLE-harness additions:
+
+1. The planner inspects the task's files and writes a plan describing each
+   deliverable, its path and format, and how to verify it.
+2. The worker executes the task using the plan; its answer becomes the final
+   message.
+3. The verifier starts with a fresh conversation containing only the task, the
+   plan, and the worker's summary. It inspects the deliverables and replies
+   `PASS` or lists specific gaps, which are sent back to the worker for up to
+   `MAX_FIX_ROUNDS` rounds while sufficient time remains.
+4. [PLE] Domain verification without a model: after the verifier passes (or
+   after fix rounds end), `harness/verify_tools.py` is copied into the task
+   container and run over every deliverable the worker wrote: format
+   validation plus formula recomputation from the worker's machine-checkable
+   summary lines. Failures go back to the worker for one extra fix round.
+5. [PLE] Context compression: long tool results are summarized (model call
+   when a client is available, deterministic cut otherwise) once the
+   conversation passes a char budget.
+6. [PLE] Trajectory store: every run's turns, token usage, failures and
+   deliverables are recorded in SQLite (ContextCon Recall pattern) for
+   post-hoc writeup analysis only — never fed back into another task's agent.
+7. [PLE] MCP hub: the task's MCP servers are connected once and their tool
+   catalog is given to the worker.
+
+The planner and verifier receive only `bash` and `read_file` and are instructed
+not to modify any files.
+"""
+
+import asyncio
+import json
+import os
+import re
+import sys
+import time
+
+import openai
+import taskbridge
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness import context as ctx  # noqa: E402
+from harness import mcp_client  # noqa: E402
+from harness import prompts  # noqa: E402
+from harness.memory import TrajectoryStore  # noqa: E402
+
+MODEL = os.environ["MODEL_NAME"]
+# The model's highest reasoning level: max for Claude, GLM, GPT-6 and
+# DeepSeek-V4, high for the others (Gemini refuses max). REASONING_EFFORT
+# overrides it.
+MAX_EFFORT_MODELS = ("claude", "glm", "gpt-6", "deepseek-v4")
+EFFORT = os.environ.get("REASONING_EFFORT") or (
+    "max" if any(m in MODEL.lower() for m in MAX_EFFORT_MODELS) else "high"
+)
+# a fix round wraps up this long before the time limit, and a wrap-up call may
+# take as long
+WRAP_UP_SEC = 240
+WRAP_UP = {
+    "role": "user",
+    "content": "Time is up for this step. Stop and reply with your answer.",
+}
+RESULT_CHARS = 20_000  # a longer tool result loses its middle
+# Seconds between retries once the SDK's own quick retries are exhausted.
+RETRY_WAITS = (5, 15, 30, 60, 120)
+# How endpoints word a 400 saying the conversation no longer fits the context
+# window: Claude, OpenAI and vLLM, Gemini, xAI.
+CONTEXT_FULL = re.compile(
+    r"context.?(length|window)|prompt is too long|maximum prompt length"
+    r"|exceed[^.]{0,40}(token|context)",
+    re.I,
+)
+CUT_KEEP = 1000  # characters a tool result keeps once the context is full
+# times in a row an empty or cut-off reply gets a "continue" before the run
+# stops
+MAX_NUDGES = 3
+# lower it for a small context window
+MAX_OUTPUT_TOKENS = int(os.environ.get("MAX_OUTPUT_TOKENS", "32000"))
+# Claude caches a prompt prefix only when marked with cache_control. Each call
+# marks the system prompt and the latest message (using 2 of Claude's 4 cache
+# breakpoints) so each turn reads the prior conversation from cache. Other
+# providers cache automatically without markers.
+CACHE_MARK = "claude" in MODEL.lower()
+# the planner wraps up once it has used this share of the task's time
+PLAN_SHARE = 0.1
+# the worker wraps up when this share is left, to keep time for checking and
+# fixing
+CHECK_SHARE = 0.25
+# a check or a fix round starts only with this long to work before its own
+# wrap-up
+MIN_STEP_SEC = 120
+MAX_FIX_ROUNDS = 2
+# [PLE] one extra fix round driven by the automatic domain checks
+MAX_DOMAIN_FIX_ROUNDS = 1
+# [PLE] compress the conversation once it passes this many characters
+CONTEXT_BUDGET_CHARS = int(os.environ.get("CONTEXT_BUDGET_CHARS", "120000"))
+# [PLE] deliverable lines the worker writes in its summary:
+#   DELIVERABLE <path> | <numbers> | <formula>
+# A formula starting with "csv:" triggers a recomputation check:
+#   csv: <formula> -> <out_col> [tol <t>]
+DELIVERABLE_RE = re.compile(r"^DELIVERABLE\s+(\S+)\s*\|([^|]*)\|?(.*)$", re.M)
+RECOMPUTE_RE = re.compile(
+    r"csv:\s*(.+?)\s*->\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:tol\s*([0-9.]+))?\s*$"
+)
+CHECKED_RE = re.compile(r"^CHECKED\s+(\S+)\s*$", re.M)
+
+# The evaluator sets OPENAI_BASE_URL and OPENAI_API_KEY for every model.
+# The SDK handles quick retries; recover() handles longer backoffs. Because
+# calls are non-streaming, a max-effort response can take over 15 minutes
+# before any bytes arrive, so the timeout matches the egress proxy's 30-minute
+# idle limit.
+client = openai.AsyncOpenAI(max_retries=5, timeout=1800)
+
+PLANNER = prompts.PLANNER
+WORKER = prompts.WORKER
+VERIFIER = prompts.VERIFIER
+
+
+def tool(name, description, **params):
+  """Builds an OpenAI function-tool definition dictionary."""
+  return {
+      "type": "function",
+      "function": {
+          "name": name,
+          "description": description,
+          "parameters": {
+              "type": "object",
+              "properties": {k: {"type": v} for k, v in params.items()},
+              "required": list(params),
+          },
+      },
+  }
+
+
+TOOLS = [
+    tool(
+        "bash",
+        "Run a bash command (120 s limit) and return its exit code and output.",
+        command="string",
+    ),
+    tool("read_file", "Read a text file.", path="string"),
+    tool(
+        "write_file",
+        "Create or overwrite a file; parent folders are created.",
+        path="string",
+        content="string",
+    ),
+    # [PLE] MCP access: POST to a task MCP server URL (Streamable HTTP,
+    # JSON-RPC). Only URLs listed under "MCP tools available" are allowed.
+    tool(
+        "http",
+        "Send an HTTP request to a task MCP server URL and return status + body.",
+        url="string",
+        method="string",
+        headers="string",
+        body="string",
+    ),
+]
+READ_ONLY = TOOLS[:2]
+
+
+def clip(text):
+  """Truncates `text` in the middle if it exceeds `RESULT_CHARS` characters."""
+  return ctx.clip(text, RESULT_CHARS)
+
+
+def marked(messages):
+  """Returns the messages a model call sends (cache marks for Claude)."""
+  if not CACHE_MARK:
+    return messages
+  out = list(messages)
+  for i in {0, len(out) - 1}:
+    m, content = out[i], out[i].get("content")
+    if isinstance(content, str) and content:
+      out[i] = {
+          **m,
+          "content": [{
+              "type": "text",
+              "text": content,
+              "cache_control": {"type": "ephemeral"},
+          }],
+      }
+    else:
+      out[i] = {**m, "cache_control": {"type": "ephemeral"}}
+  return out
+
+
+async def run_tool(session, fn, written=None):
+  """Executes a single tool call in the task container and returns its output.
+
+  `written` (a set) records every path the agent writes, so the domain
+  checks know which files are deliverables.
+  """
+  name = fn["name"]
+  try:
+    args = json.loads(fn["arguments"] or "{}")
+    if not isinstance(args, dict):
+      raise TypeError("not a JSON object")
+    fn["arguments"] = json.dumps(args, allow_nan=False)
+  except (TypeError, ValueError) as exc:
+    fn["arguments"] = "{}"
+    return (
+        f"error: the arguments are not a JSON object ({exc}); send the call"
+        " again"
+    )
+  try:
+    if name == "bash":
+      result = await session.exec(args["command"])
+      return clip(f"exit code {result['exit_code']}\n{result['output']}")
+    if name == "read_file":
+      return clip(
+          (await session.read_file(args["path"])).decode("utf-8", "replace")
+      )
+    if name == "write_file":
+      size = await session.write_file(args["path"], args["content"])
+      if written is not None:
+        written.add(args["path"])
+      return f"wrote {size} bytes to {args['path']}"
+    if name == "http":
+      # [PLE] direct MCP access: POST JSON-RPC to a task MCP server URL.
+      body = args.get("body") or ""
+      reply = await session.http(
+          args["url"],
+          method=args.get("method") or "POST",
+          headers=args.get("headers") or {},
+          body=body.encode("utf-8") if isinstance(body, str) else bytes(body),
+          timeout_sec=120,
+      )
+      text = reply["body"].decode("utf-8", "replace")
+      return clip(f"HTTP {reply['status']}\n{text}")
+    return f"error: there is no tool named {name}"
+  # ValueError: content with an unpaired surrogate
+  except (taskbridge.TaskError, KeyError, ValueError) as exc:
+    return f"error: {type(exc).__name__}: {exc}"
+
+
+async def recover(session, messages, exc, waits, until):
+  """Handles a failed model call and returns whether to retry."""
+  status = getattr(exc, "status_code", None)  # None: no HTTP answer
+  if status == 400 and CONTEXT_FULL.search(str(exc)):
+    return await shorten(session, messages)
+  wait = next(waits, None)
+  if wait is None or not (
+      status is None or status in (408, 409, 429) or status >= 500
+  ):
+    return False
+  left = session.time_left()
+  if left is not None and left > until:
+    wait = min(wait, left - until)
+  await session.log(
+      f"model call failed ({str(exc)[:200]}); again in {wait:.0f} s"
+  )
+  await asyncio.sleep(wait)
+  return True
+
+
+async def shorten(session, messages):
+  """Truncates the older half of long tool results to `CUT_KEEP` characters."""
+  long = [
+      n
+      for n, m in enumerate(messages)
+      if m["role"] == "tool" and len(m["content"]) > 2 * CUT_KEEP
+  ]
+  if not long:
+    return False
+  cut = long[: max(1, len(long) // 2)]
+  for n in cut:
+    messages[n]["content"] = (
+        messages[n]["content"][:CUT_KEEP]
+        + "\n[... cut to save context; run the tool again if needed]"
+    )
+  await session.log(f"context full: cut {len(cut)} old tool results")
+  return True
+
+
+def conversation(system, session, prompt):
+  """Creates the initial `[system, user]` message list for a role."""
+  return [
+      {"role": "system", "content": system.format(workdir=session.workdir)},
+      {"role": "user", "content": prompt},
+  ]
+
+
+async def agent(session, messages, tools, until, final=False, store=None,
+                run_id=None, role="agent", written=None):
+  """Runs the tool-calling loop on `messages` until the model answers.
+
+  [PLE] Long conversations are compressed via `harness.context.compress`
+  before each call; each model call's usage is recorded in the trajectory
+  store when `store` is given.
+  """
+  # head: the start of an answer cut off at the output limit
+  nudges, head, waits = 0, "", iter(RETRY_WAITS)
+  while True:
+    left = session.time_left()  # None when the task has no time limit
+    wrap_up = left is not None and left < until
+    if wrap_up and messages[-1:] != [WRAP_UP]:  # asked once, also on a retry
+      messages.append(dict(WRAP_UP))
+    # A call still running when the wrap-up starts is stopped. The wrap-up call
+    # itself gets at most WRAP_UP_SEC and stops at the time limit; if it takes
+    # longer, the step returns head, its answer so far.
+    if left is None:
+      timeout = None
+    elif wrap_up:
+      timeout = min(WRAP_UP_SEC, left)
+    else:
+      timeout = left - until
+    if ctx.conversation_chars(messages) > CONTEXT_BUDGET_CHARS:
+      if await ctx.compress(messages, client, MODEL, CONTEXT_BUDGET_CHARS):
+        await session.log("context compressed to stay in budget")
+        if store is not None and run_id is not None:
+          store.log_failure(run_id, "context-full", "compressed old tool results")
+    started = time.monotonic()
+    try:
+      reply = await asyncio.wait_for(
+          client.chat.completions.create(
+              model=MODEL,
+              messages=marked(messages),
+              tools=tools,
+              tool_choice="none" if wrap_up else "auto",
+              reasoning_effort=EFFORT,
+              max_completion_tokens=MAX_OUTPUT_TOKENS,
+          ),
+          timeout,
+      )
+    except asyncio.TimeoutError:
+      if wrap_up:
+        return head
+      continue
+    except openai.APIError as exc:
+      if store is not None and run_id is not None:
+        store.log_failure(run_id, "model-error", str(exc)[:300])
+      if await recover(session, messages, exc, waits, until):
+        continue
+      raise
+    waits = iter(RETRY_WAITS)
+    if reply.usage:
+      details = getattr(reply.usage, "prompt_tokens_details", None)
+      await session.usage(
+          MODEL,
+          reply.usage.prompt_tokens,
+          reply.usage.completion_tokens,
+          getattr(details, "cached_tokens", 0) or 0,
+      )
+      if store is not None and run_id is not None:
+        store.log_turn(
+            run_id, role, kind="model-call",
+            content=(reply.choices[0].message.content or "")[:500],
+            tokens_in=reply.usage.prompt_tokens,
+            tokens_out=reply.usage.completion_tokens,
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    message, cut = (
+        reply.choices[0].message,
+        reply.choices[0].finish_reason == "length",
+    )
+    text = head + (message.content or "")
+    if final and text:
+      session.final_message = text
+    # sent back as returned: Gemini refuses a tool call without its thought
+    # signature
+    turn = message.model_dump(exclude_none=True)
+    if wrap_up or not message.tool_calls:
+      turn.pop("tool_calls", None)  # calls made at the wrap-up are not run
+      if message.content:
+        # a fix round, or the request to go on after a cut-off reply, continues
+        # from this answer
+        messages.append(turn)
+      if wrap_up or (message.content and not cut) or nudges == MAX_NUDGES:
+        return text
+      nudges, head = nudges + 1, text
+      messages.append({
+          "role": "user",
+          "content": (
+              "Your reply was cut off; continue where it stopped."
+              if cut
+              else "Continue, and finish with your answer."
+          ),
+      })
+      continue
+    nudges, head = 0, ""
+    messages.append(turn)
+    for call in turn["tool_calls"]:
+      await session.log(
+          f"{call['function']['name']} {call['function']['arguments'][:200]}"
+      )
+      content = await run_tool(session, call["function"], written=written)
+      messages.append(
+          {"role": "tool", "tool_call_id": call["id"], "content": content}
+      )
+    if left is not None:
+      messages[-1]["content"] += (
+          f"\n[{int((session.time_left() - until) // 60)} minutes left for this"
+          " step]"
+      )
+
+
+# ---------------------------------------------------------------------------
+# [PLE] domain verification without a model
+# ---------------------------------------------------------------------------
+
+def parse_deliverable_lines(summary):
+    """Parse the worker's DELIVERABLE lines.
+
+    Returns (paths, recomputes) where recomputes is a list of
+    (csv_path, formula, out_col, tol).
+    """
+    paths, recomputes = [], []
+    for m in DELIVERABLE_RE.finditer(summary or ""):
+      paths.append(m.group(1).strip())
+      formula = (m.group(3) or "").strip()
+      rm = RECOMPUTE_RE.match(formula)
+      if rm:
+        tol = float(rm.group(3)) if rm.group(3) else 0.01
+        recomputes.append((m.group(1).strip(), rm.group(1), rm.group(2), tol))
+    return paths, recomputes
+
+
+def parse_checked_lines(verdict):
+    """Paths the verifier says it opened (CHECKED <path> lines)."""
+    return [m.group(1).strip() for m in CHECKED_RE.finditer(verdict or "")]
+
+
+def verdict_is_pass(verdict):
+    """True when the verdict is PASS (ignoring CHECKED lines and emphasis).
+
+    The verifier is instructed to list CHECKED <path> lines before its
+    verdict, so a real pass looks like "CHECKED ...\\nCHECKED ...\\nPASS" —
+    a naive strip() misses it and the harness would send a passing run
+    back for fixes.
+    """
+    lines = [ln.strip() for ln in (verdict or "").splitlines()]
+    lines = [ln for ln in lines if not ln.upper().startswith("CHECKED ")]
+    rest = "\n".join(lines).strip("*_. \r\n\t").upper()
+    return rest in ("", "PASS")
+
+
+async def domain_check(session, paths, recomputes, store=None, run_id=None):
+    """Run verify_tools.py inside the task container over `paths`.
+
+    Returns a list of gap strings (empty when everything passes). The
+    checker script itself is copied into the container first.
+    """
+    gaps = []
+    if not paths and not recomputes:
+      return gaps
+    here = os.path.dirname(os.path.abspath(__file__))
+    checker = os.path.join(here, "harness", "verify_tools.py")
+    try:
+      with open(checker, "r", encoding="utf-8") as f:
+        script = f.read()
+    except OSError as exc:
+      return [f"domain check unavailable: cannot read verify_tools.py ({exc})"]
+    try:
+      await session.write_file("verify_tools.py", script)
+    except taskbridge.TaskError as exc:
+      return [f"domain check unavailable: cannot deploy checker ({exc})"]
+    if paths:
+      result = await session.exec(
+          "python3 verify_tools.py validate " + " ".join(paths), timeout_sec=120
+      )
+      try:
+        report = json.loads(result["output"].split("\n", 1)[1]
+                            if result["output"].startswith("exit code") else result["output"])
+      except (ValueError, IndexError, KeyError):
+        report = None
+      if report is None:
+        gaps.append(f"domain check: validate output unreadable: {result['output'][:300]}")
+      else:
+        for r in report.get("results", []):
+          if not r.get("ok"):
+            gaps.append(
+                f"domain check: {r.get('path')}: {r.get('detail')}"
+            )
+    for csv_path, formula, out_col, tol in recomputes:
+      result = await session.exec(
+          f"python3 verify_tools.py recompute {csv_path}"
+          f" --formula {json.dumps(formula)} --out {out_col} --tol {tol}",
+          timeout_sec=120,
+      )
+      try:
+        report = json.loads(result["output"].split("\n", 1)[1]
+                            if result["output"].startswith("exit code") else result["output"])
+      except (ValueError, IndexError, KeyError):
+        report = None
+      if report is None or not report.get("ok"):
+        detail = (report or {}).get("detail", result["output"][:300])
+        gaps.append(f"domain check: recompute {csv_path} ({formula} -> {out_col}): {detail}")
+    for gap in gaps:
+      await session.log(f"domain check gap: {gap[:500]}")
+      if store is not None and run_id is not None:
+        store.log_failure(run_id, "domain-check-fail", gap[:500])
+    return gaps
+
+
+async def solve(session):
+  """Executes the planner, worker, and verifier loop for `session`."""
+  total = session.time_left()
+
+  def until(share):
+    return 0 if total is None else total * share
+
+  def time_for(wrap_up):
+    left = session.time_left()
+    return left is None or left - wrap_up >= MIN_STEP_SEC
+
+  store, run_id = None, None
+  try:
+    store = TrajectoryStore()
+  except Exception as exc:  # noqa: BLE001 - memory must never kill a run
+    await session.log(f"trajectory store unavailable: {exc}")
+  task_id = str((session.task or {}).get("session") or "local")
+  if store is not None:
+    run_id = store.start_run(task_id, model=MODEL)
+  written = set()
+  try:
+    # [PLE] connect the task's MCP servers once; the worker gets the catalog
+    hub = await mcp_client.connect_all(session)
+    catalog = hub.tool_catalog()
+
+    task = session.instruction
+    plan = await agent(
+        session,
+        conversation(PLANNER, session, task),
+        READ_ONLY,
+        until(1 - PLAN_SHARE),
+        store=store, run_id=run_id, role="planner", written=written,
+    )
+    await session.log(f"plan: {plan[:1000]}")
+    worker_prompt = f"{task}\n\n## Plan\n{plan}"
+    if catalog:
+      worker_prompt += (
+          "\n\n## MCP tools available (use the http tool to POST JSON-RPC"
+          " to the server URL; send initialize, then tools/list, then"
+          " tools/call; reuse the Mcp-Session-Id header the server returns):\n"
+          + "\n".join(catalog[:50])
+      )
+    work = conversation(WORKER, session, worker_prompt)
+    summary = await agent(session, work, TOOLS, until(CHECK_SHARE), final=True,
+                          store=store, run_id=run_id, role="worker",
+                          written=written)
+    verdict = ""
+    for _ in range(MAX_FIX_ROUNDS):
+      if not time_for(until(CHECK_SHARE / 2)):
+        break
+      review = (
+          f"## Task\n{task}\n\n## Plan\n{plan}\n\n## The engineer's"
+          f" summary\n{summary}"
+      )
+      verdict = await agent(
+          session,
+          conversation(VERIFIER, session, review),
+          READ_ONLY,
+          until(CHECK_SHARE / 2),
+          store=store, run_id=run_id, role="verifier", written=written,
+      )
+      await session.log(f"verifier: {verdict[:1000]}")
+      # PASS alone in any letter case (Markdown emphasis and a full stop aside),
+      # or an empty reply, names no gaps — CHECKED lines before it don't count
+      if verdict_is_pass(verdict) or not time_for(
+          WRAP_UP_SEC
+      ):
+        break
+      if store is not None and run_id is not None:
+        store.log_failure(run_id, "verifier-gap", verdict[:500])
+      work.append({
+          "role": "user",
+          "content": (
+              "A reviewer checked your files and found these"
+              f" gaps:\n{verdict}\n\nFix them, then reply with your updated"
+              " summary."
+          ),
+      })
+      summary = (
+          await agent(session, work, TOOLS, WRAP_UP_SEC, final=True,
+                      store=store, run_id=run_id, role="worker-fix",
+                      written=written) or summary
+      )
+    # [PLE] domain verification without a model, on what the worker wrote
+    # and what the verifier says it checked.
+    deliverable_paths, recomputes = parse_deliverable_lines(summary)
+    checked_paths = parse_checked_lines(verdict)
+    paths = sorted(set(written) | set(deliverable_paths) | set(checked_paths))
+    paths = [p for p in paths if p != "verify_tools.py"]
+    for _ in range(MAX_DOMAIN_FIX_ROUNDS + 1):
+      gaps = await domain_check(session, paths, recomputes,
+                                store=store, run_id=run_id)
+      if not gaps or not time_for(WRAP_UP_SEC):
+        break
+      work.append({
+          "role": "user",
+          "content": (
+              "Automatic domain checks (no model involved) found these"
+              f" problems in your deliverables:\n" + "\n".join(f"- {g}" for g in gaps) +
+              "\n\nFix them, then reply with your updated summary."
+          ),
+      })
+      summary = (
+          await agent(session, work, TOOLS, WRAP_UP_SEC, final=True,
+                      store=store, run_id=run_id, role="worker-domain-fix",
+                      written=written) or summary
+      )
+      deliverable_paths, recomputes = parse_deliverable_lines(summary)
+      paths = sorted(set(written) | set(deliverable_paths) | set(checked_paths))
+      paths = [p for p in paths if p != "verify_tools.py"]
+    if gaps:
+      session.final_message = (session.final_message or summary) + (
+          "\n\n[domain check: unresolved: " + "; ".join(gaps)[:500] + "]"
+      )
+    if store is not None and run_id is not None:
+      for p in paths:
+        store.log_artifact(run_id, p)
+      store.end_run(run_id, "done", session.final_message or summary)
+    return summary or session.final_message
+  except Exception as exc:  # noqa: BLE001 - a harness crash still ends the task cleanly
+    if store is not None and run_id is not None:
+      store.log_failure(run_id, "harness-error", f"{type(exc).__name__}: {exc}"[:500])
+      store.end_run(run_id, "error", session.final_message or "")
+    raise
+
+
+if __name__ == "__main__":
+  taskbridge.run(solve)
