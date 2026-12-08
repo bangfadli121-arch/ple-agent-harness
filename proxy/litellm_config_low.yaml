@@ -1,0 +1,27 @@
+# LiteLLM proxy config — M1 LOW EFFORT (local dev only)
+# Route 1 (primary): google-cloud/gemini-3.8-flash -> Coarena (free tier).
+# Route 2 (fallback): dev/gemini-3-flash-preview -> Google AI Studio
+#   OpenAI-compatible endpoint (free tier, key via GEMINI_API_KEY).
+# No hardcoded reasoning_effort: the effort comes from the caller's
+# `reasoning_effort` param (serve.py REASONING_EFFORT env).
+model_list:
+  - model_name: google-cloud/gemini-3.8-flash
+    litellm_params:
+      model: openai/gemini-3-8-flash
+      api_base: https://coarena.ai/api/v1
+      api_key: os.environ/COARENA_API_KEY
+  - model_name: dev/gemini-3-flash-preview
+    litellm_params:
+      # LiteLLM `gemini` provider (native Google AI Studio API): the key goes
+      # as the `?key=` query param, which is exactly the placement the
+      # custom.gemini credential is registered with (Bearer is NOT swapped).
+      model: gemini/gemini-3-flash-preview
+      api_key: os.environ/GEMINI_API_KEY
+  - model_name: crowd/nemotron-3-ultra-550b-a55b:free
+    litellm_params:
+      model: openai/nemotron-3-ultra-550b-a55b:free
+      api_base: https://crowllm.com/v1
+      api_key: os.environ/CROWLLM_API_KEY
+
+general_settings:
+  # No master_key on purpose (kit secret scan); localhost only.
