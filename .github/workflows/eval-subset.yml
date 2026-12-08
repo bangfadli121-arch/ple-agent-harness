@@ -1,0 +1,129 @@
+# eval-subset.yml — run eval/run.py on a small subset of dev tasks.
+#
+# What it does: builds the entry, runs the harness on 3 `checks` tasks
+# (no world/MCP images — the cheap subset), grades them, and exports
+# artifacts/ into the entry. The exported artifacts are then committed
+# back to the repo by a maintainer (this workflow does NOT push by itself).
+#
+# Manual only (workflow_dispatch). NEVER auto-run: each run burns model
+# calls + up to 6h per task, and needs the gated HF dataset.
+#
+# HARD GATE: the job fails fast with a clear message when HF_TOKEN is not
+# set as a repo secret. Do NOT trigger this workflow until fadli has
+# created a Hugging Face account, accepted the dataset terms, and stored
+# a read token as the HF_TOKEN secret.
+#
+# Secrets required:
+#   HF_TOKEN        — Hugging Face read token with access to the gated
+#                     dataset google/physical-engineerings-last-exam.
+#   COARENA_API_KEY — Coarena key (free tier) for the LiteLLM proxy.
+#   JUDGE_*         — judge endpoint for rubric tasks. The subset below is
+#                     `checks`-only, so no judge is needed; leave unset.
+#                     (If a rubric task is added later, set JUDGE_BASE_URL
+#                     + JUDGE_API_KEY + JUDGE_MODEL to an OpenAI-compatible
+#                     endpoint. The official judge is Claude Opus 5.5.)
+#
+# Subset (M0): 3 calculation-heavy `checks` tasks, no world images:
+#   wind-diaphragm-shear, seismic-diaphragm-shear, mv-conveyance-study
+# Runner limits (4 vCPU / 16 GB / ~14 GB disk): one task at a time
+# (--trials 1). The full dev set does NOT fit here.
+#
+# NOTE (M0, 8 Dec 2026): this workflow has NOT been run yet. Do not trigger
+# it before the HF_TOKEN gate is satisfied and kit check is green.
+
+name: eval subset (dev tasks)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tasks:
+        description: "Comma-separated dev task IDs (default: the 3-task checks subset)"
+        type: string
+        default: "wind-diaphragm-shear,seismic-diaphragm-shear,mv-conveyance-study"
+      trials:
+        description: "Parallel tasks (runner fits 1)"
+        type: string
+        default: "1"
+      no_export:
+        description: "Do not write artifacts/ into the entry"
+        type: boolean
+        default: false
+
+jobs:
+  eval-subset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360  # 6h job cap; tasks themselves cap at 6h each
+    steps:
+      - name: Check out this entry
+        uses: actions/checkout@v4
+
+      - name: Check out the PLE kit
+        uses: actions/checkout@v4
+        with:
+          repository: google-research/ple
+          ref: ${{ vars.PLE_KIT_REF || 'main' }}
+          path: ple-kit
+
+      - name: Fail fast without the HF dataset token
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::error::HF_TOKEN secret is not set. The dev-set dataset is gated: create a Hugging Face account, accept the dataset terms at huggingface.co/datasets/google/physical-engineerings-last-exam, create a read token, and store it as the HF_TOKEN repo secret. Stopping here on purpose."
+            exit 1
+          fi
+          echo "HF_TOKEN is set (value not printed)."
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Harbor + LiteLLM
+        run: |
+          uv tool install harbor==0.20.0 --with websockets
+          python -m venv .proxy-venv
+          .proxy-venv/bin/pip install -q "litellm[proxy]"
+
+      - name: Start the model proxy
+        env:
+          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
+        run: |
+          setsid nohup .proxy-venv/bin/litellm --config proxy/litellm_config.yaml \
+            --port 4000 --host 0.0.0.0 > /tmp/litellm.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:4000/v1/models -H "Authorization: Bearer local-dev" | grep -q gemini-3-8-flash; then
+              echo "proxy up"; exit 0
+            fi
+            sleep 5
+          done
+          echo "proxy did not come up"; tail -50 /tmp/litellm.log; exit 1
+
+      - name: Run the dev subset
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MODEL_PROXY_URL: http://127.0.0.1:4000
+          MODEL_PROXY_KEY: local-dev
+        run: |
+          cd ple-kit
+          ARGS="--tasks ${{ inputs.tasks }} --trials ${{ inputs.trials }}"
+          if [ "${{ inputs.no_export }}" = "true" ]; then ARGS="$ARGS --no-export"; fi
+          cat > /tmp/ple.env <<EOF
+          MODEL_PROXY_URL=http://127.0.0.1:4000
+          MODEL_PROXY_KEY=local-dev
+          HF_TOKEN=$HF_TOKEN
+          EOF
+          uv run python eval/run.py "$GITHUB_WORKSPACE" --env-file /tmp/ple.env $ARGS
+
+      - name: Upload run output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-subset-run
+          path: |
+            ple-kit/runs/
+            /tmp/litellm.log
+          if-no-files-found: warn
