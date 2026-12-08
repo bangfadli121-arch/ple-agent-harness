@@ -1,0 +1,28 @@
+Design check for a simply supported steel beam.
+
+A simply supported steel beam carries a uniformly distributed load over its
+full span. The load data is in loads.csv and the candidate Universal Beam
+sections are in sections.csv (both in this directory).
+
+Do the following, computing with code (write a Python script and run it —
+do not calculate by hand):
+
+1. For the given span and UDL, compute the maximum bending moment M (kN·m),
+   maximum shear force V (kN), and the mid-span deflection delta (mm) for a
+   trial section, using E = 200 GPa. Deflection limit is span/360.
+2. Check bending stress against fy = 250 MPa (stress = M / Zx) and shear
+   capacity, using Vcap = 0.6 * fy * depth * tw / 1000 (kN, dimensions in mm).
+3. Choose the LIGHTEST section (lowest mass per metre) that satisfies ALL of:
+   bending stress <= 250 MPa, deflection <= span/360, shear V <= Vcap.
+   Show the check for every section in the table so the choice is auditable.
+
+Write the deliverables exactly here (paths relative to this directory):
+- output/beam_design.md — a short design report: inputs, method and formulas,
+  a table of all sections with their bending stress, deflection and pass/fail,
+  the chosen section with justification, and the key results.
+- output/results.csv — one row with exactly these columns:
+  section,span_m,w_kN_m,M_kNm,V_kN,Ix_mm4,Zx_mm3,stress_MPa,delta_mm,delta_limit_mm,utilization
+  where utilization is max(stress_MPa/250, delta_mm/delta_limit_mm).
+
+Re-open both deliverables after writing them and check every number by
+recomputing it.
