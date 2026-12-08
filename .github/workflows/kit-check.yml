@@ -1,0 +1,105 @@
+# kit-check.yml — run the PLE submission kit's `kit check` on this entry.
+#
+# What it does: checks submission.yaml, builds the bundle in Docker, tests
+# model connectivity through the egress proxy, and runs the kit's smoke +
+# MCP tasks. It does NOT touch the gated HF dataset.
+#
+# Manual only (workflow_dispatch). Never triggered by push — a push must
+# never burn Actions minutes or hit model rate limits by accident.
+#
+# Secrets required (repo Settings > Secrets and variables > Actions):
+#   COARENA_API_KEY — Coarena key (free tier) for the LiteLLM proxy that
+#                     serves google-cloud/gemini-3.8-flash locally.
+#                     The proxy runs on the runner and MODEL_PROXY_URL
+#                     points kit check at it.
+#   PLE_KIT_REF     — optional variable: kit repo ref (default: main).
+#
+# Cost: public repo = free Actions minutes. The model calls are a handful
+# of short prompts on the free tier.
+#
+# NOTE (M0, 8 Dec 2026): this workflow has NOT been run yet. The first run
+# is expected to need fixes (kit check's model stage talks to the proxy
+# through the egress proxy; the local LiteLLM proxy must be reachable from
+# the kit's containers — see the troubleshooting notes in M0-REPORT.md).
+
+name: kit check
+
+on:
+  workflow_dispatch:
+    inputs:
+      no_smoke:
+        description: "Skip smoke + MCP tasks (faster iteration; never prints 'ready to submit')"
+        type: boolean
+        default: false
+      rebuild:
+        description: "Force a fresh build (ignore the cached bundle)"
+        type: boolean
+        default: false
+
+jobs:
+  kit-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out this entry
+        uses: actions/checkout@v4
+
+      - name: Check out the PLE kit
+        uses: actions/checkout@v4
+        with:
+          repository: google-research/ple
+          ref: ${{ vars.PLE_KIT_REF || 'main' }}
+          path: ple-kit
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install LiteLLM (model proxy for local runs)
+        run: |
+          python -m venv .proxy-venv
+          .proxy-venv/bin/pip install -q "litellm[proxy]"
+
+      - name: Start the model proxy
+        env:
+          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
+        run: |
+          # The proxy must be reachable from Docker containers, so bind it
+          # on all interfaces; kit check reaches it via the runner's IP.
+          sed -i 's#http://127.0.0.1:4000#http://0.0.0.0:4000#' /dev/null 2>/dev/null || true
+          setsid nohup .proxy-venv/bin/litellm --config proxy/litellm_config.yaml \
+            --port 4000 --host 0.0.0.0 > /tmp/litellm.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:4000/v1/models -H "Authorization: Bearer local-dev" | grep -q gemini-3-8-flash; then
+              echo "proxy up"; exit 0
+            fi
+            sleep 5
+          done
+          echo "proxy did not come up"; tail -50 /tmp/litellm.log; exit 1
+
+      - name: Run kit check
+        env:
+          MODEL_PROXY_URL: http://127.0.0.1:4000
+          MODEL_PROXY_KEY: local-dev
+        run: |
+          cd ple-kit
+          ARGS=""
+          if [ "${{ inputs.no_smoke }}" = "true" ]; then ARGS="$ARGS --no-smoke"; fi
+          if [ "${{ inputs.rebuild }}" = "true" ]; then ARGS="$ARGS --rebuild"; fi
+          uv run python -m kit check "$GITHUB_WORKSPACE" $ARGS
+
+      - name: Upload kit check logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kit-check-logs
+          path: |
+            ~/.cache/plebench/*/check.json
+            ~/.cache/plebench/*/build.log
+            ~/.cache/plebench/*/serve.log
+            /tmp/litellm.log
+          if-no-files-found: warn
