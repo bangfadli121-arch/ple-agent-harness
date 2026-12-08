@@ -1,0 +1,36 @@
+# LiteLLM proxy config — local dev only (M0)
+#
+# Routes the declared model name google-cloud/gemini-3.8-flash to the free
+# Coarena OpenAI-compatible endpoint, which serves the same model
+# (Gemini 3.8 Flash). The competition docs say explicitly: "Any other
+# LiteLLM or OpenAI-compatible proxy that serves those names works too."
+#
+# The Stage 2 evaluator uses Google's own proxy + evaluation key; this
+# config is ONLY for local development and is never part of the submission
+# bundle's model path (the harness itself only reads OPENAI_BASE_URL /
+# OPENAI_API_KEY, which the evaluator sets).
+#
+# Start:
+#   COARENA_API_KEY=<key> litellm --config proxy/litellm_config.yaml --port 4000
+# The harness then uses OPENAI_BASE_URL=http://127.0.0.1:4000/v1 and
+# MODEL_NAME=google-cloud/gemini-3.8-flash.
+#
+# Keys: never commit a real key here. COARENA_API_KEY comes from the
+# environment (locally: the Coarena credential surrogate via the
+# custom.coarena helper). No other model is routed.
+
+model_list:
+  - model_name: google-cloud/gemini-3.8-flash
+    litellm_params:
+      model: openai/gemini-3-8-flash
+      api_base: https://coarena.ai/api/v1
+      api_key: os.environ/COARENA_API_KEY
+      # Coarena returns reasoning tokens in usage.completion_tokens_details;
+      # LiteLLM passes usage through unchanged.
+      extra_body:
+        reasoning_effort: high
+
+general_settings:
+  # No master_key on purpose: the kit's secret scan refuses files that look
+  # like they hold an API key, and this proxy only ever listens on localhost
+  # for local dev. Clients may send any Bearer value (or none).
