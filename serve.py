@@ -129,8 +129,9 @@ WORKER = prompts.WORKER
 VERIFIER = prompts.VERIFIER
 
 
-def tool(name, description, **params):
-  """Builds an OpenAI function-tool definition dictionary."""
+def tool(name, description, optional=(), **params):
+  """Builds an OpenAI function-tool definition dictionary. Params listed
+  in `optional` are not required (the model may omit them)."""
   return {
       "type": "function",
       "function": {
@@ -139,7 +140,7 @@ def tool(name, description, **params):
           "parameters": {
               "type": "object",
               "properties": {k: {"type": v} for k, v in params.items()},
-              "required": list(params),
+              "required": [k for k in params if k not in optional],
           },
       },
   }
@@ -154,9 +155,12 @@ TOOLS = [
     tool("read_file", "Read a text file.", path="string"),
     tool(
         "write_file",
-        "Create or overwrite a file; parent folders are created.",
+        "Create or overwrite a file; parent folders are created. Pass "
+        "append=true to add to an existing file instead of overwriting it.",
         path="string",
         content="string",
+        append="boolean",
+        optional=("append",),
     ),
     # [PLE] MCP access: POST to a task MCP server URL (Streamable HTTP,
     # JSON-RPC). Only URLs listed under "MCP tools available" are allowed.
@@ -225,7 +229,9 @@ async def run_tool(session, fn, written=None):
           (await session.read_file(args["path"])).decode("utf-8", "replace")
       )
     if name == "write_file":
-      size = await session.write_file(args["path"], args["content"])
+      size = await session.write_file(
+          args["path"], args["content"], append=bool(args.get("append"))
+      )
       if written is not None:
         written.add(args["path"])
       return f"wrote {size} bytes to {args['path']}"
