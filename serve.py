@@ -110,6 +110,13 @@ CHECK_SHARE = 0.25
 # of the task input set until the zip exists. Prompt-only "skeleton early"
 # did not bind in M2.5 (four wind runs, no zip), so this is enforced.
 SKELETON_CHECK_LEFT = 0.40
+# [PLE M3] what the checkpoint requires to exist. The full task wants
+# output/submission.zip; a split-run stage wants its own deliverable
+# (stage 1: scripts/parsed_data.json). Set via env in the run script —
+# default is the full-task zip. A stage run with the default would be
+# ordered to write a zip it was told NOT to write, with its input reads
+# blocked (caught live in the first M3 stage-1 run, 9 Dec ~23:33 WIB).
+SKELETON_TARGET = os.environ.get("SKELETON_TARGET", "output/submission.zip")
 # a check or a fix round starts only with this long to work before its own
 # wrap-up
 MIN_STEP_SEC = 120
@@ -196,21 +203,21 @@ def _reads_input(text, input_paths):
   return False
 
 
-# [PLE] skeleton checkpoint order (M3), injected when no submission.zip
-# exists at the checkpoint. It names the zip explicitly and tells the model
-# reads of the input set are blocked until the zip exists.
-SKELETON_ORDER = (
-    "SKELETON CHECKPOINT: no output/submission.zip exists and the time "
-    "budget is more than half spent. Stop reading the task documents — "
-    "reads of the input document set are BLOCKED until the zip exists. "
-    "Write a COMPLETE skeleton submission.zip NOW, using the templates and "
-    "whatever numbers, scripts and JSON files you already have (best "
-    "current values are fine — an imperfect early submission earns partial "
-    "credit, no file scores 0). The zip must contain exactly the "
-    "deliverables the task asks for. Once the zip exists on disk, reads "
-    "unblock and you may keep improving it in place. Do not reply with "
-    "text only: call the tools and produce the zip."
-)
+# [PLE] skeleton checkpoint order (M3), injected when the checkpoint
+# target does not exist. It names the target explicitly and tells the
+# model reads of the input set are blocked until it exists.
+def skeleton_order(target):
+  return (
+      f"SKELETON CHECKPOINT: no {target} exists and the time budget is"
+      " more than half spent. Stop reading the task documents — reads of"
+      " the input document set are BLOCKED until the target file exists."
+      f" Write a COMPLETE first version of {target} NOW, using the"
+      " templates and whatever numbers, scripts and JSON files you already"
+      " have (best current values are fine — an imperfect early version"
+      " earns partial credit, no file scores 0). Once the target exists on"
+      " disk, reads unblock and you may keep improving it in place. Do not"
+      " reply with text only: call the tools and produce the file."
+  )
 #   DELIVERABLE <path> | <numbers> | <formula>
 # A formula starting with "csv:" triggers a recomputation check:
 #   csv: <formula> -> <out_col> [tol <t>]
@@ -344,9 +351,9 @@ async def run_tool(session, fn, written=None, write_state=None,
       if block_reads and _reads_input(args["command"], input_paths):
         return (
             "error: SKELETON CHECKPOINT — this command reads the task input"
-            " document set, which is blocked until output/submission.zip"
-            " exists. Write the skeleton zip first (templates + files you"
-            " already have); commands that only run your own scripts or"
+            f" document set, which is blocked until {SKELETON_TARGET}"
+            " exists. Write the checkpoint target first (templates + files"
+            " you already have); commands that only run your own scripts or"
             " read your own outputs are still allowed."
         )
       result = await session.exec(args["command"])
@@ -360,9 +367,9 @@ async def run_tool(session, fn, written=None, write_state=None,
       if block_reads and _reads_input(args.get("path"), input_paths):
         return (
             "error: SKELETON CHECKPOINT — reading the task input document"
-            " set is blocked until output/submission.zip exists. Write the"
-            " skeleton zip first; reading files you wrote yourself is still"
-            " allowed."
+            f" set is blocked until {SKELETON_TARGET} exists. Write the"
+            " checkpoint target first; reading files you wrote yourself is"
+            " still allowed."
         )
       return clip(
           (await session.read_file(args["path"])).decode("utf-8", "replace")
@@ -757,9 +764,10 @@ async def solve(session):
           + "\n".join(catalog[:50])
       )
     work = conversation(WORKER, session, worker_prompt)
-    # [PLE M3] worker phase 1 runs to the skeleton checkpoint; if no
-    # submission.zip exists then, phase 2 runs with input reads blocked
-    # until the zip is produced.
+    # [PLE M3] worker phase 1 runs to the skeleton checkpoint; if the
+    # checkpoint target (SKELETON_TARGET: submission.zip for the full task,
+    # the stage deliverable for a split run) does not exist then, phase 2
+    # runs with input reads blocked until it is produced.
     summary = await agent(session, work, TOOLS, until(SKELETON_CHECK_LEFT),
                           final=True, store=store, run_id=run_id,
                           role="worker", written=written,
@@ -767,23 +775,25 @@ async def solve(session):
     zip_exists = False
     try:
       probe = await session.exec(
-          "test -f output/submission.zip && echo ZIP-YES || echo ZIP-NO",
+          f"test -f {SKELETON_TARGET} && echo TARGET-YES || echo TARGET-NO",
           timeout_sec=60,
       )
-      zip_exists = "ZIP-YES" in (probe.get("output") or "")
+      zip_exists = "TARGET-YES" in (probe.get("output") or "")
     except Exception as exc:  # noqa: BLE001 - assume missing, checkpoint anyway
       await session.log(f"skeleton checkpoint probe failed: {exc}")
     if zip_exists:
-      await session.log("skeleton checkpoint: submission.zip exists")
+      await session.log(
+          f"skeleton checkpoint: {SKELETON_TARGET} exists")
     else:
       await session.log(
-          "skeleton checkpoint: no submission.zip — ordering skeleton-first"
-          " with input reads blocked"
+          f"skeleton checkpoint: no {SKELETON_TARGET} — ordering"
+          " skeleton-first with input reads blocked"
       )
       if store is not None and run_id is not None:
         store.log_failure(run_id, "skeleton-checkpoint",
-                          "no submission.zip at checkpoint")
-      work.append({"role": "user", "content": SKELETON_ORDER})
+                          f"no {SKELETON_TARGET} at checkpoint")
+      work.append({"role": "user",
+                   "content": skeleton_order(SKELETON_TARGET)})
     summary = (
         await agent(session, work, TOOLS, until(CHECK_SHARE), final=True,
                     store=store, run_id=run_id, role="worker",
