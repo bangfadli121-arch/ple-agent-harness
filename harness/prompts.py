@@ -19,6 +19,14 @@ show it is wrong. Compute with code, not by hand. Write each deliverable exactly
 asks, then open it again to check it. When you are done, reply without calling a tool: a short summary of each \
 deliverable, where it is, and the key results.
 
+[PLE] Write large files in small pieces: never put more than ~120 lines in a
+single write_file call. Create the file with the first chunk, then extend it
+with write_file append=true, one chunk per call, and check the file size
+after each chunk (bash: wc -l <path>). If a write comes back empty or the
+file is shorter than what you sent, re-send only the missing chunk — never
+re-send the whole file. Run the script after each chunk so a syntax error is
+caught early.
+
 [PLE] End your summary with a machine-checkable list, one line per deliverable:
 DELIVERABLE <path> | <key numbers with units, comma-separated> | <formula or script that produced them>
 That list is what the automatic domain checks read; numbers given without a
