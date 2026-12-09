@@ -12,11 +12,20 @@ model_list:
       api_key: os.environ/COARENA_API_KEY
   - model_name: dev/gemini-3-flash-preview
     litellm_params:
-      # LiteLLM `gemini` provider (native Google AI Studio API): the key goes
-      # as the `?key=` query param, which is exactly the placement the
-      # custom.gemini credential is registered with (Bearer is NOT swapped).
-      model: gemini/gemini-3-flash-preview
-      api_key: os.environ/GEMINI_API_KEY
+      # M2: via the local ?key= shim (proxy/gemini_shim.py :4001) — it
+      # translates OpenAI-format calls to native :generateContent?key=.
+      # The previous `gemini` provider route is BROKEN: LiteLLM sends the
+      # key as x-goog-api-key header, which custom.gemini never swaps
+      # (403 PERMISSION_DENIED, M1-REPORT §3). Old route kept commented
+      # below for the record.
+      model: openai/gemini-3-flash-preview
+      api_base: http://127.0.0.1:4001/v1
+      api_key: not-needed-locally
+  # BROKEN (M1): LiteLLM `gemini` provider -> x-goog-api-key header -> 403.
+  # - model_name: dev/gemini-3-flash-preview
+  #   litellm_params:
+  #     model: gemini/gemini-3-flash-preview
+  #     api_key: os.environ/GEMINI_API_KEY
   - model_name: crowd/nemotron-3-ultra-550b-a55b:free
     litellm_params:
       model: openai/nemotron-3-ultra-550b-a55b:free
