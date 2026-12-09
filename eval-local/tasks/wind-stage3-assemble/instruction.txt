@@ -1,0 +1,38 @@
+You are working in the task workdir (bash starts there). Read `brief.md` there first — it is your primary source. Then read `task.md` for the exact deliverable spec.
+
+## STAGE 3 — ASSEMBLE ONLY. Do not recompute the engineering. Do not re-read the whole document set.
+
+Your job is to assemble the submission package from the computed results. All engineering numbers are already in the intermediate JSONs in this workdir (`wind_results.json`, `piers.json`, `deck_zones.json`, `chords.json`, `convergence.json`, `cost.json`, `ve1_check.json`, plus `scripts/parsed_data.json` and `panel_data.json`). Work from `brief.md` and those JSONs. Open an original input file ONLY to spot-check one number or one clause citation. Use RELATIVE paths from the workdir (never hardcode `/filesystem/...`).
+
+Write a first COMPLETE version of `output/submission.zip` within your first ~30 steps, then iterate on it in place: the last version on disk when the run ends is what gets graded, and a run that exhausts its budget with no file scores 0. An imperfect early submission earns partial credit.
+
+## What you must deliver
+
+**`output/submission.zip` containing exactly these five files** (blank templates for the two workbooks and the drawing are in `templates/` — copy them to a staging folder and fill the copies, never edit the templates in place):
+
+**1. `lateral_schedule.xlsx`** — nine worksheets with exactly these columns:
+- `DeckZones`: zone_id, deck_code, G_prime_used_kip_per_in, capacity_asd_plf, area_sf, cost_usd (from `deck_zones.json`).
+- `ChordSchedule`: chord_id, section_code, length_ft, cost_usd (from `chords.json`).
+- `Piers`: pier_id, panel, line, s0_ft, s1_ft, width_ft, thickness_in, top_z_ft, k_kip_per_in, embeds, tiedown (from `piers.json`).
+- `ShearWalls`: scenario, line, line_load_plf, reaction_kips (from `wind_results.json`).
+- `Diaphragm`: scenario, line, station_frac, unit_shear_plf (from `wind_results.json`, criteria report stations only).
+- `Chords`: scenario, chord_id, force_kips (from `wind_results.json`).
+- `Drift`: scenario, direction, deflection_in (from `wind_results.json`).
+- `Convergence`: level, mesh_size_ft, elements, max_unit_shear_plf, key_reaction_kips (from `convergence.json`).
+- `Cost`: item, quantity, unit_cost_usd, total_usd (from `cost.json`; every row must satisfy quantity × unit_cost_usd = total_usd).
+
+**2. `diaphragm_plan.dxf`** — the plan view drawings, on the building grid in feet, with the layers and content the submittal specification requires (start from `templates/diaphragm_plan_template.dxf`; draw the diaphragm unit shears and shear wall loads from `wind_results.json`).
+
+**3. `constraint_register.xlsx`** — sheet `Register`, columns document, clause, requirement, value, units, items: the requirements you applied, where each one comes from, the value it sets, and the items it binds. Cite ONLY documents in the corpus, with clause strings that actually appear in that document (check the citation against the source text before writing the row — a wrong citation voids the row). NEVER cite a SUPERSEDED revision or the other building's study (see `brief.md` governing-docs list). At most 150 rows.
+
+**4. `calculations.pdf`** — the calculation package, in the format and with the sections the criteria and the submittal specification require. Include the VE-1 verification check (from `ve1_check.json`) and the key numbers with units.
+
+**5. `design_basis.md`** — the design basis narrative, carrying the two tables the submittal specification defines and, in prose, every conflict between issued documents that you resolved and how (see `brief.md`).
+
+## Rules
+
+- Keep each script small (at most ~100 lines); assemble with small build scripts that read the JSONs and write the files. Run each script after writing it; open each deliverable again and check it (xlsx sheets + headers, DXF parses, PDF has text, register citations spot-checked).
+- Numbers in the deliverables must come from the intermediate JSONs — never recompute by hand, never invent a value. If a JSON value looks wrong, say so in your summary; do not silently replace it.
+- The zip must contain EXACTLY the five files above, no more, no fewer, at the zip root.
+- When you are done, reply without calling a tool: a short summary of each deliverable, where it is, and the key results. End your summary with one line per deliverable:
+  DELIVERABLE <path> | <key numbers with units, comma-separated> | <formula or script that produced them>
