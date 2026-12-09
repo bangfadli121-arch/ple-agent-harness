@@ -1,0 +1,29 @@
+You are working in the task workdir (bash starts there). Read `brief.md` there first — it is your primary source. Then read `task.md` for the deliverable spec.
+
+## STAGE 2 — COMPUTE ONLY. Do not write any deliverable. Do not re-read the whole document set.
+
+Your job is to compute the engineering numbers for Building A2's lateral package from the parsed inputs, and write them as intermediate JSON files that stage 3 will assemble into the submission. The parsed inputs are `scripts/parsed_data.json` and `panel_data.json` (stage 1 outputs, already in this workdir). The brief (`brief.md`) condenses the criteria, the governing documents, the wind parameters, the as-built geometry, and the verification example VE-1.
+
+Work from `brief.md` and the two JSONs. Open an original input file ONLY to spot-check one number (a single targeted read, never a re-read of whole documents). Use RELATIVE paths from the workdir (never hardcode `/filesystem/...`).
+
+## What you must deliver (in the workdir)
+
+Write a first COMPLETE version of every JSON below within your first ~30 steps, then improve them in place. Keep each script small (at most ~100 lines); split the computation into several scripts that pass results through files (JSON). Run each script after writing it.
+
+**1. `scripts/02_wind.py` + `wind_results.json`** — for EVERY wind scenario in the criteria (see `brief.md` / `parsed_data.json["criteria"]`): the roof-level line load per wall line, the reaction each wall line takes out of the diaphragm, the diaphragm unit shear at each criteria report station per wall line, the chord/collector force per chord line, and the global drift per axis. Follow the criteria's analysis procedure in order (see `brief.md`); use the Cp table from `parsed_data.json["cp_dict"]`, V / Kd / Kzt from `parsed_data.json["wind"]`, and the as-built panel geometry from `panel_data.json` (NOT the 2024 schedule). Report all shears, loads, reactions, chord forces and deflections as MAGNITUDES (the scenario already says which way the wind blows).
+
+**2. `scripts/03_piers.py` + `piers.json`** — one entry per pier (from `panel_data.json`): pier_id, panel, line, s0_ft, s1_ft, width_ft, thickness_in, top_z_ft, k_kip_per_in (stiffness assigned), embeds (number of deck-to-panel embeds on that panel), tiedown (yes/no).
+
+**3. `scripts/04_deck_chords.py` + `deck_zones.json` + `chords.json`** — per deck zone: zone_id, deck_code, G_prime_used_kip_per_in (the shear stiffness actually used), capacity_asd_plf (checked against), area_sf, cost_usd. Per chord/collector line: chord_id, section_code, length_ft, cost_usd. Deck and chord sections must come from `parsed_data.json["deck_catalogue"]` / `["chord_schedule"]`; cost from the catalogues.
+
+**4. `scripts/05_convergence.py` + `convergence.json`** — mesh refinement levels (level, mesh_size_ft, elements, max_unit_shear_plf, key_reaction_kips = reaction of wall line W in scenario W01), by re-running the diaphragm analysis at coarser/finer meshes. This is the VE-1 verification pattern: implement the criteria's published verification example FIRST, check your implementation against its expected outputs, and only then trust it for the real analysis. Record the VE-1 check (inputs, your outputs, expected outputs, pass/fail) in `ve1_check.json`.
+
+**5. `cost.json`** — cost items (item, quantity, unit_cost_usd, total_usd), one row per cost item, summing to the installed cost of the package. Quantities from the computed design; unit costs from the catalogues.
+
+## Rules
+
+- Compute with code, not by hand. Every number in the JSONs must be produced by a script in `scripts/` from `parsed_data.json` / `panel_data.json` / `brief.md` — never typed from memory.
+- After writing each JSON, open it again and check it parses and spot-check 2–3 numbers (recompute one by hand or against the source).
+- If a needed parameter is missing from the brief/JSONs, spot-check the ONE source file that holds it (read that file only) and note the gap in your summary — do not re-read the whole set.
+- When you are done, reply without calling a tool: a short summary of each JSON, where it is, and the key results. End your summary with one line per file:
+  DELIVERABLE <path> | <key numbers with units, comma-separated> | <script that produced them>
