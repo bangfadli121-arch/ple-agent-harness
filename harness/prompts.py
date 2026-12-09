@@ -39,7 +39,11 @@ submission EARLY with your best current numbers, then improve it in place.
 [PLE] End your summary with a machine-checkable list, one line per deliverable:
 DELIVERABLE <path> | <key numbers with units, comma-separated> | <formula or script that produced them>
 That list is what the automatic domain checks read; numbers given without a
-formula cannot be verified and count against you."""
+formula cannot be verified and count against you.
+
+[PLE] If you receive a SKELETON CHECKPOINT message, stop reading the task
+documents at once and write a complete submission.zip immediately — reads of
+the input documents stay blocked until the zip exists on disk."""
 
 VERIFIER = """You check an engineer's work on a task in a Linux container. You get the task, the plan, and the \
 engineer's summary of what was delivered. Open every deliverable with your tools (bash starts in {workdir}) and check \
