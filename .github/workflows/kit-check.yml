@@ -67,6 +67,11 @@ jobs:
       - name: Start the model proxy
         env:
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
+          # LiteLLM >=1.112 refuses to boot without a master key; the
+          # local start_low.sh sets this flag (localhost-only, no secret).
+          # proxy/litellm_config.yaml intentionally has no master_key
+          # (kit secret scan), so the workflow needs the same flag.
+          LITELLM_DANGEROUSLY_PERMIT_WEAK_OR_UNSET_MASTER_KEY: "true"
         run: |
           # The proxy must be reachable from Docker containers, so bind it
           # on all interfaces; kit check reaches it via the runner's IP.
