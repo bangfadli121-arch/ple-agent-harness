@@ -37,6 +37,11 @@ Fork of the PLE sample `plan-verify` (Apache-2.0) with PLE-harness additions:
    post-hoc writeup analysis only — never fed back into another task's agent.
 7. [PLE] MCP hub: the task's MCP servers are connected once and their tool
    catalog is given to the worker.
+8. [PLE M3] Skeleton checkpoint: if no submission.zip exists when 40% of the
+   time is left, the harness orders a skeleton-first zip and blocks further
+   reads of the task input set until the zip exists (prompt-only "skeleton
+   early" did not bind in M2.5). Bash heredoc writes are tracked as file
+   writes, so the domain checks see them.
 
 The planner and verifier receive only `bash` and `read_file` and are instructed
 not to modify any files.
@@ -99,6 +104,12 @@ PLAN_SHARE = 0.1
 # the worker wraps up when this share is left, to keep time for checking and
 # fixing
 CHECK_SHARE = 0.25
+# [PLE] skeleton checkpoint (M3): the worker's first phase wraps up when
+# this share of the time is left; if output/submission.zip does not exist
+# then, the harness injects a skeleton-first order and blocks further reads
+# of the task input set until the zip exists. Prompt-only "skeleton early"
+# did not bind in M2.5 (four wind runs, no zip), so this is enforced.
+SKELETON_CHECK_LEFT = 0.40
 # a check or a fix round starts only with this long to work before its own
 # wrap-up
 MIN_STEP_SEC = 120
@@ -138,6 +149,68 @@ def _chunk_head(content, limit):
 def _tail(text, lines=2):
   """Last `lines` lines of `text` (what the model needs to continue after)."""
   return "\n".join(text.splitlines()[-lines:])
+
+
+# [PLE] bash-heredoc write detection (M3): the M2.5 wind run wrote its
+# scripts and JSONs via `cat > path <<'EOF'` heredocs, so the harness's
+# `written` set (write_file only) was blind to them and the domain check
+# saw only ve1_verify.py. A heredoc redirect `> path <<TAG` / `>> path
+# <<TAG` is a file write like any other: record its target.
+HEREDOC_RE = re.compile(r">{1,2}\s*([^\s;|&<>]+)\s*<<\s*['\"]?\w+['\"]?")
+
+
+def _heredoc_targets(command):
+  """File paths a bash command writes via heredoc redirects.
+
+  Only `> path <<TAG` / `>> path <<TAG` count: a bare `> path` is a
+  truncate (not a content write the model produced), `python3 - <<'PY'`
+  writes nothing, and `2>err.log` has no `<<` after the path.
+  """
+  targets = []
+  for m in HEREDOC_RE.finditer(command or ""):
+    path = m.group(1)
+    # plausible file path only: contains a slash or a dot, not a bare word
+    if ("/" in path or "." in path) and not path.startswith("-"):
+      targets.append(path)
+  return targets
+
+
+def _reads_input(text, input_paths):
+  """True when `text` (a path or a bash command) touches the task input set.
+
+  `input_paths` is the set of relative paths present in the workdir at task
+  start (from `find`). A read_file path matches exactly (or as a suffix,
+  e.g. an absolute workdir path); a bash command matches when it contains
+  any input path as a substring — that covers `cat project/...`,
+  `grep ... library/...`, `python3 -c ... task.md`, etc. Scripts the agent
+  already wrote do NOT name input paths, so running them stays allowed:
+  the checkpoint blocks pulling more document text into context, not
+  executing existing work.
+  """
+  if not input_paths or not text:
+    return False
+  text = str(text)
+  for p in input_paths:
+    if p and (text == p or text.endswith("/" + p) or p in text):
+      return True
+  return False
+
+
+# [PLE] skeleton checkpoint order (M3), injected when no submission.zip
+# exists at the checkpoint. It names the zip explicitly and tells the model
+# reads of the input set are blocked until the zip exists.
+SKELETON_ORDER = (
+    "SKELETON CHECKPOINT: no output/submission.zip exists and the time "
+    "budget is more than half spent. Stop reading the task documents — "
+    "reads of the input document set are BLOCKED until the zip exists. "
+    "Write a COMPLETE skeleton submission.zip NOW, using the templates and "
+    "whatever numbers, scripts and JSON files you already have (best "
+    "current values are fine — an imperfect early submission earns partial "
+    "credit, no file scores 0). The zip must contain exactly the "
+    "deliverables the task asks for. Once the zip exists on disk, reads "
+    "unblock and you may keep improving it in place. Do not reply with "
+    "text only: call the tools and produce the zip."
+)
 #   DELIVERABLE <path> | <numbers> | <formula>
 # A formula starting with "csv:" triggers a recomputation check:
 #   csv: <formula> -> <out_col> [tol <t>]
@@ -235,7 +308,8 @@ def marked(messages):
   return out
 
 
-async def run_tool(session, fn, written=None, write_state=None):
+async def run_tool(session, fn, written=None, write_state=None,
+                 block_reads=False, input_paths=None):
   """Executes a single tool call in the task container and returns its output.
 
   `written` (a set) records every path the agent writes, so the domain
@@ -243,6 +317,10 @@ async def run_tool(session, fn, written=None, write_state=None):
   path -> {"bytes": int, "tail": str}) tracks what the chunked writer has
   landed per path, so an empty or oversized write_file call gets a precise
   resume instruction instead of a generic error.
+  [PLE M3] `block_reads` (with `input_paths`, the task-start file set)
+  enforces the skeleton checkpoint: reads of input documents are refused
+  until output/submission.zip exists. Bash heredoc writes (`> path <<TAG`)
+  are recorded in `written`, like write_file.
   """
   name = fn["name"]
   try:
@@ -263,9 +341,29 @@ async def run_tool(session, fn, written=None, write_state=None):
             "error: the bash call arrived with no command; send the call"
             " again with a command string"
         )
+      if block_reads and _reads_input(args["command"], input_paths):
+        return (
+            "error: SKELETON CHECKPOINT — this command reads the task input"
+            " document set, which is blocked until output/submission.zip"
+            " exists. Write the skeleton zip first (templates + files you"
+            " already have); commands that only run your own scripts or"
+            " read your own outputs are still allowed."
+        )
       result = await session.exec(args["command"])
+      # [PLE M3] heredoc writes are file writes: record their targets so
+      # the domain checks see them.
+      if written is not None and result.get("exit_code") == 0:
+        for target in _heredoc_targets(args["command"]):
+          written.add(target)
       return clip(f"exit code {result['exit_code']}\n{result['output']}")
     if name == "read_file":
+      if block_reads and _reads_input(args.get("path"), input_paths):
+        return (
+            "error: SKELETON CHECKPOINT — reading the task input document"
+            " set is blocked until output/submission.zip exists. Write the"
+            " skeleton zip first; reading files you wrote yourself is still"
+            " allowed."
+        )
       return clip(
           (await session.read_file(args["path"])).decode("utf-8", "replace")
       )
@@ -383,12 +481,15 @@ def conversation(system, session, prompt):
 
 
 async def agent(session, messages, tools, until, final=False, store=None,
-                run_id=None, role="agent", written=None, write_state=None):
+                run_id=None, role="agent", written=None, write_state=None,
+                block_reads=False, input_paths=None):
   """Runs the tool-calling loop on `messages` until the model answers.
 
   [PLE] Long conversations are compressed via `harness.context.compress`
   before each call; each model call's usage is recorded in the trajectory
   store when `store` is given.
+  [PLE M3] `block_reads` + `input_paths` enforce the skeleton checkpoint
+  (see run_tool).
   """
   # head: the start of an answer cut off at the output limit
   nudges, head, waits = 0, "", iter(RETRY_WAITS)
@@ -486,7 +587,9 @@ async def agent(session, messages, tools, until, final=False, store=None,
           f"{call['function']['name']} {call['function']['arguments'][:200]}"
       )
       content = await run_tool(session, call["function"], written=written,
-                               write_state=write_state)
+                               write_state=write_state,
+                               block_reads=block_reads,
+                               input_paths=input_paths)
       messages.append(
           {"role": "tool", "tool_call_id": call["id"], "content": content}
       )
@@ -616,6 +719,21 @@ async def solve(session):
     run_id = store.start_run(task_id, model=MODEL)
   written = set()
   write_state = {}  # [PLE] chunked-write progress per path (M2.5)
+  # [PLE M3] snapshot the task input set (for the skeleton checkpoint's
+  # read block). A find is one cheap exec; if it fails, input_paths stays
+  # None and the checkpoint degrades to the order message only.
+  input_paths = None
+  try:
+    snap = await session.exec(
+        "find . -type f -not -name verify_tools.py | sed 's|^\\./||' | sort",
+        timeout_sec=60,
+    )
+    if snap.get("exit_code") == 0 and snap.get("output"):
+      input_paths = {ln.strip() for ln in snap["output"].splitlines()
+                     if ln.strip()}
+      await session.log(f"input set snapshot: {len(input_paths)} files")
+  except Exception as exc:  # noqa: BLE001 - snapshot must never kill a run
+    await session.log(f"input set snapshot failed: {exc}")
   try:
     # [PLE] connect the task's MCP servers once; the worker gets the catalog
     hub = await mcp_client.connect_all(session)
@@ -639,9 +757,40 @@ async def solve(session):
           + "\n".join(catalog[:50])
       )
     work = conversation(WORKER, session, worker_prompt)
-    summary = await agent(session, work, TOOLS, until(CHECK_SHARE), final=True,
-                          store=store, run_id=run_id, role="worker",
-                          written=written, write_state=write_state)
+    # [PLE M3] worker phase 1 runs to the skeleton checkpoint; if no
+    # submission.zip exists then, phase 2 runs with input reads blocked
+    # until the zip is produced.
+    summary = await agent(session, work, TOOLS, until(SKELETON_CHECK_LEFT),
+                          final=True, store=store, run_id=run_id,
+                          role="worker", written=written,
+                          write_state=write_state)
+    zip_exists = False
+    try:
+      probe = await session.exec(
+          "test -f output/submission.zip && echo ZIP-YES || echo ZIP-NO",
+          timeout_sec=60,
+      )
+      zip_exists = "ZIP-YES" in (probe.get("output") or "")
+    except Exception as exc:  # noqa: BLE001 - assume missing, checkpoint anyway
+      await session.log(f"skeleton checkpoint probe failed: {exc}")
+    if zip_exists:
+      await session.log("skeleton checkpoint: submission.zip exists")
+    else:
+      await session.log(
+          "skeleton checkpoint: no submission.zip — ordering skeleton-first"
+          " with input reads blocked"
+      )
+      if store is not None and run_id is not None:
+        store.log_failure(run_id, "skeleton-checkpoint",
+                          "no submission.zip at checkpoint")
+      work.append({"role": "user", "content": SKELETON_ORDER})
+    summary = (
+        await agent(session, work, TOOLS, until(CHECK_SHARE), final=True,
+                    store=store, run_id=run_id, role="worker",
+                    written=written, write_state=write_state,
+                    block_reads=not zip_exists,
+                    input_paths=input_paths) or summary
+    )
     verdict = ""
     for _ in range(MAX_FIX_ROUNDS):
       if not time_for(until(CHECK_SHARE / 2)):
