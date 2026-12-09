@@ -107,7 +107,37 @@ MAX_FIX_ROUNDS = 2
 MAX_DOMAIN_FIX_ROUNDS = 1
 # [PLE] compress the conversation once it passes this many characters
 CONTEXT_BUDGET_CHARS = int(os.environ.get("CONTEXT_BUDGET_CHARS", "120000"))
-# [PLE] deliverable lines the worker writes in its summary:
+# [PLE] server-side write chunking (M2.5): at long context the model cannot
+# reliably emit long tool-call payloads — calls arrive empty or missing
+# `content` ~2/3 to 9/10 of the time for large writes (M1/M2). Prompt rules
+# alone do not change that behaviour, so the harness owns chunking: it
+# accepts at most WRITE_CHUNK_CHARS per write_file call, writes only the
+# first chunk, and tells the model the exact tail kept so the next chunk can
+# continue from there. Every successful call advances the file, whatever
+# the model intended; every empty call gets a precise resume instruction
+# (path + bytes written + tail) instead of a bare KeyError.
+WRITE_CHUNK_CHARS = 3000  # ~40-60 lines of typical code per chunk
+
+
+def _chunk_head(content, limit):
+  """Splits `content` into (head, rest) at a line boundary within `limit`.
+
+  The head is what the harness writes now; the rest is NOT written and the
+  model must re-send it as the next chunk (the ack message tells it the
+  exact tail kept, so it can find where to continue).
+  """
+  if len(content) <= limit:
+    return content, ""
+  cut = content.rfind("\n", 0, limit)
+  if cut <= 0:
+    cut = limit
+    return content[:cut], content[cut:]
+  return content[:cut + 1], content[cut + 1:]
+
+
+def _tail(text, lines=2):
+  """Last `lines` lines of `text` (what the model needs to continue after)."""
+  return "\n".join(text.splitlines()[-lines:])
 #   DELIVERABLE <path> | <numbers> | <formula>
 # A formula starting with "csv:" triggers a recomputation check:
 #   csv: <formula> -> <out_col> [tol <t>]
@@ -155,8 +185,11 @@ TOOLS = [
     tool("read_file", "Read a text file.", path="string"),
     tool(
         "write_file",
-        "Create or overwrite a file; parent folders are created. Pass "
-        "append=true to add to an existing file instead of overwriting it.",
+        "Create or overwrite a file; parent folders are created. At most"
+        " ~50 lines (~3000 characters) per call — longer content is cut to"
+        " the first chunk and the reply tells you the last lines kept; send"
+        " the rest with append=true. Pass append=true to add to an"
+        " existing file instead of overwriting it.",
         path="string",
         content="string",
         append="boolean",
@@ -202,11 +235,14 @@ def marked(messages):
   return out
 
 
-async def run_tool(session, fn, written=None):
+async def run_tool(session, fn, written=None, write_state=None):
   """Executes a single tool call in the task container and returns its output.
 
   `written` (a set) records every path the agent writes, so the domain
-  checks know which files are deliverables.
+  checks know which files are deliverables. `write_state` (a dict,
+  path -> {"bytes": int, "tail": str}) tracks what the chunked writer has
+  landed per path, so an empty or oversized write_file call gets a precise
+  resume instruction instead of a generic error.
   """
   name = fn["name"]
   try:
@@ -222,6 +258,11 @@ async def run_tool(session, fn, written=None):
     )
   try:
     if name == "bash":
+      if not isinstance(args.get("command"), str) or not args["command"]:
+        return (
+            "error: the bash call arrived with no command; send the call"
+            " again with a command string"
+        )
       result = await session.exec(args["command"])
       return clip(f"exit code {result['exit_code']}\n{result['output']}")
     if name == "read_file":
@@ -229,12 +270,53 @@ async def run_tool(session, fn, written=None):
           (await session.read_file(args["path"])).decode("utf-8", "replace")
       )
     if name == "write_file":
-      size = await session.write_file(
-          args["path"], args["content"], append=bool(args.get("append"))
-      )
+      path = args.get("path")
+      content = args.get("content")
+      append = bool(args.get("append"))
+      if not isinstance(path, str) or not path:
+        return (
+            "error: write_file needs a path string; send the call again"
+            " with path and content"
+        )
+      state = (write_state or {}).get(path)
+      if not isinstance(content, str) or not content:
+        # Empty/missing content: the model cannot re-send the whole file
+        # (that is the loop M1/M2 died in). Tell it exactly where the
+        # file stands so it re-sends only the next chunk.
+        if state:
+          return (
+              f"write FAILED (empty call): no content received for {path}."
+              f" The file currently has {state['bytes']} bytes written via"
+              f" write_file; it ends with:\n{state['tail']}\nRe-send ONLY"
+              " the next chunk: write_file(path=" + repr(path) + ","
+              " append=true, content=<at most ~50 lines, continuing after"
+              " the lines above>). Do NOT re-send the whole file."
+          )
+        return (
+            f"write FAILED (empty call): no content received for {path}."
+            " No bytes recorded for this path yet. Send the first chunk:"
+            " write_file(path=" + repr(path) + ", append=false,"
+            " content=<at most ~50 lines>)."
+        )
+      head, rest = _chunk_head(content, WRITE_CHUNK_CHARS)
+      size = await session.write_file(path, head, append=append)
       if written is not None:
-        written.add(args["path"])
-      return f"wrote {size} bytes to {args['path']}"
+        written.add(path)
+      if write_state is not None:
+        prev = write_state.get(path, {"bytes": 0, "tail": ""})
+        new_tail = _tail((prev["tail"] + "\n" + head) if append and prev["tail"]
+                         else head)
+        write_state[path] = {"bytes": size, "tail": new_tail}
+      if not rest:
+        return f"wrote {len(head.encode('utf-8'))} bytes to {path} (file now {size} bytes)"
+      return (
+          f"wrote chunk ({len(head.encode('utf-8'))} bytes) to {path}; file"
+          f" now {size} bytes. CHUNKED WRITE: only the first ~50 lines"
+          " were kept; the file now ends with:\n"
+          f"{_tail(head)}\nSend the NEXT chunk with append=true (at most"
+          " ~50 lines, continuing after those lines), or reply with text"
+          " only if the file is complete."
+      )
     if name == "http":
       # [PLE] direct MCP access: POST JSON-RPC to a task MCP server URL.
       body = args.get("body") or ""
@@ -301,7 +383,7 @@ def conversation(system, session, prompt):
 
 
 async def agent(session, messages, tools, until, final=False, store=None,
-                run_id=None, role="agent", written=None):
+                run_id=None, role="agent", written=None, write_state=None):
   """Runs the tool-calling loop on `messages` until the model answers.
 
   [PLE] Long conversations are compressed via `harness.context.compress`
@@ -403,7 +485,8 @@ async def agent(session, messages, tools, until, final=False, store=None,
       await session.log(
           f"{call['function']['name']} {call['function']['arguments'][:200]}"
       )
-      content = await run_tool(session, call["function"], written=written)
+      content = await run_tool(session, call["function"], written=written,
+                               write_state=write_state)
       messages.append(
           {"role": "tool", "tool_call_id": call["id"], "content": content}
       )
@@ -532,6 +615,7 @@ async def solve(session):
   if store is not None:
     run_id = store.start_run(task_id, model=MODEL)
   written = set()
+  write_state = {}  # [PLE] chunked-write progress per path (M2.5)
   try:
     # [PLE] connect the task's MCP servers once; the worker gets the catalog
     hub = await mcp_client.connect_all(session)
@@ -557,7 +641,7 @@ async def solve(session):
     work = conversation(WORKER, session, worker_prompt)
     summary = await agent(session, work, TOOLS, until(CHECK_SHARE), final=True,
                           store=store, run_id=run_id, role="worker",
-                          written=written)
+                          written=written, write_state=write_state)
     verdict = ""
     for _ in range(MAX_FIX_ROUNDS):
       if not time_for(until(CHECK_SHARE / 2)):
@@ -593,7 +677,7 @@ async def solve(session):
       summary = (
           await agent(session, work, TOOLS, WRAP_UP_SEC, final=True,
                       store=store, run_id=run_id, role="worker-fix",
-                      written=written) or summary
+                      written=written, write_state=write_state) or summary
       )
     # [PLE] domain verification without a model, on what the worker wrote
     # and what the verifier says it checked.
@@ -617,7 +701,7 @@ async def solve(session):
       summary = (
           await agent(session, work, TOOLS, WRAP_UP_SEC, final=True,
                       store=store, run_id=run_id, role="worker-domain-fix",
-                      written=written) or summary
+                      written=written, write_state=write_state) or summary
       )
       deliverable_paths, recomputes = parse_deliverable_lines(summary)
       paths = sorted(set(written) | set(deliverable_paths) | set(checked_paths))
