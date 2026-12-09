@@ -141,6 +141,17 @@ def main():
         session3, call("bash", command="python3 scripts/a.py"),
         block_reads=True, input_paths=inputs))
     ok &= check("own script run allowed", "SKELETON CHECKPOINT" not in out, True)
+    # --- skeleton_order target parameterization (M3 stage fix) ---
+    ok &= check("default target is the zip",
+                serve.SKELETON_TARGET, "output/submission.zip")
+    order = serve.skeleton_order("scripts/parsed_data.json")
+    ok &= check("order names stage target",
+                "scripts/parsed_data.json" in order, True)
+    ok &= check("order does not demand a zip for a stage",
+                "submission.zip" not in order, True)
+    order_zip = serve.skeleton_order("output/submission.zip")
+    ok &= check("order names zip for full task",
+                "output/submission.zip" in order_zip, True)
 
     print("ALL PASS" if ok else "FAILURES PRESENT")
     return 0 if ok else 1
