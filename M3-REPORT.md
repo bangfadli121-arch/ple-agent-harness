@@ -76,24 +76,56 @@ the context in M2.5.
   listening on :4000 with all 3 routes (Coarena Gemini 3.8 Flash, AI
   Studio shim route, CrowLLM nemotron).
 
-## 3. Stage-1 run (launched 9 Dec ~23:05 WIB)
+## 3. Stage-1 run (launched 9 Dec ~23:05 WIB, KILLED by VM restart, relaunched ~23:14 WIB)
 
 - Script `eval-local/runs/run-wind-m3-s1.sh`, nemotron 16384/medium,
-  timeout 1500 s, port 8767, workdir `/filesystem/wind_m3_s1`.
-- Early log: planner inspecting files (find project/library/templates,
-  pdfplumber checks on the criteria PDF). Run in progress at report
-  time — outcome, grade, and token counts to be added below.
+  timeout 1500 s, port 8767.
+- **First launch killed:** the VM restarted at ~23:10 WIB (uptime 4 min
+  after reboot; `/filesystem` wiped, proxy dead, run dead mid-planner
+  while the model was `pip install`-ing pdfplumber/pymupdf/ezdxf).
+  The M2.5 run scripts used `/filesystem/...` workdirs — that path is
+  ephemeral and does not survive a restart (same failure mode as
+  `wind-m1-low-killed-by-restart.log`).
+- **Fix:** the run script now uses a home-based workdir
+  `eval-local/runs/wind-m3-s1-workdir/` (persistent, 81 GB free on
+  /home). The stage-1 instruction already forbids hardcoded
+  `/filesystem/...` paths, so nothing else changes.
+- **Relaunched ~23:14 WIB** with the home workdir; proxy restarted
+  first (`proxy/start_low.sh`, log `proxy-m3-restart.log`, :4000 up with
+  all 3 routes). Progress ~23:32 WIB: planner done, worker reading
+  documents with code (ezdxf on S-201, pdfplumber on criteria/wind
+  studies, python-docx on OBD) — no `scripts/` output yet. Outcome,
+  grade, and token counts to be added below.
 
-## 4. Kit check on Actions (pending)
+## 4. Kit check on Actions
 
 - Workflow `.github/workflows/kit-check.yml` exists (manual dispatch,
-  needs `COARENA_API_KEY` repo secret). M2.5 §5.3 push list + M3 files
-  to push before dispatch: `M2-REPORT.md`, `M2.5-REPORT.md`,
-  `M3-REPORT.md`, `serve.py`, `harness/prompts.py`,
-  `eval-local/test_write_chunking.py`, `eval-local/test_m3_checkpoint.py`,
-  `eval-local/tasks/wind-stage1-parse/` (instruction + files).
-- NEVER push: `eval-local/runs/run-*.sh` (carry the proxy
-  `OPENAI_API_KEY` inline), run logs, workdirs, `trajectories.db`.
+  needs `COARENA_API_KEY` repo secret). Push 9 Dec ~23:15 WIB: 42 files
+  verified (tree API, SHA match) — `M3-REPORT.md`, `serve.py` (M3),
+  `harness/prompts.py` (M3), `eval-local/test_m3_checkpoint.py`,
+  `eval-local/tasks/wind-stage1-parse/` (instruction + all 37 files),
+  HEAD `1773097a9ae27fb95327e5d8098478d61472efb8`. Detail:
+  `M3-ACTIONS.md`.
+- **First kit-check run (id 48346643661, 9 Dec 23:15–23:25 WIB):
+  FAILED at "Start the model proxy" — kit check itself never ran, so
+  "ready to submit" is NOT proven and the M3 code is untested by this
+  workflow.** Two causes, both verified from the run log:
+  1. **BLOCKER — repo secret `COARENA_API_KEY` is not set**
+     (`GET .../actions/secrets` = `total_count: 0`). Needed: repo
+     Settings → Secrets → Actions → New repository secret, name
+     `COARENA_API_KEY`, value = Coarena key 'wowo' (free tier, from
+     Secure Vault). The Actions subagent did NOT set it (needs the
+     credential — parent/main-agent step).
+  2. **Workflow bug (fixed 9 Dec ~23:32 WIB, pushed):** LiteLLM ≥1.112
+     refuses to boot without a master key
+     (`UnsafeMasterKeyError`). The proxy step lacked the flag that local
+     `proxy/start_low.sh` sets. Fix pushed (HTTP 200):
+     `LITELLM_DANGEROUSLY_PERMIT_WEAK_OR_UNSET_MASTER_KEY: "true"` in
+     the "Start the model proxy" step env. The run would have failed
+     at the same step even with the secret set.
+- **Next:** after the secret is set, re-dispatch kit-check (dispatch
+  ulang / Re-run in Actions) and record the result. Go/No-Go #3 is
+  26 Des, but the workflow should be green earlier.
 
 ## 5. Next steps
 
@@ -106,6 +138,13 @@ the context in M2.5.
 
 ## 6. Operational notes
 
+- **`/filesystem` is ephemeral — never put run workdirs there.** The VM
+  restarted 9 Dec ~23:10 WIB and wiped `/filesystem` + `/tmp` + all
+  running processes (proxy, stage-1 run). Home (`~`, 81 GB free)
+  survives. All future run workdirs go under
+  `eval-local/runs/<name>-workdir/`; proxy logs go under the repo dir,
+  not `/tmp`. Long runs must be split short (M3's whole point) — a
+  restart can kill any single run without warning.
 - Run scripts must not contain a literal API key when retyped: the M2.5
   scripts display `OPENAI_API_KEY=<redacted>` but the files hold the
   real key. New scripts are generated with `sed` from the old file
