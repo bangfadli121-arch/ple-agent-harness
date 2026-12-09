@@ -54,17 +54,22 @@ its scripts/JSONs via heredoc and the harness was blind to them (only
 `ve1_verify.py` reached the domain check). Bare `> path`, `python3 -
 <<'PY'`, and `2>err.log` are correctly NOT counted.
 
-### 1d. Deterministic briefing (in progress, subagent)
+### 1d. Deterministic briefing (DONE, verified)
 
-`eval-local/make_brief.py` (stdlib only) builds `brief.md` (~150–250
-lines) from `parsed_data.json` + `panel_data.json` + `task.md`: wind
-parameters, as-built geometry (63 panels vs 12 in the 2024 schedule),
-deck/chord/collector catalogues, governing vs superseded docs, criteria
-procedure + VE-1, and the 5-deliverable spec. Key numbers spot-checked
-against source files (V=115, Kd=0.85, Kzt=1.19; Cp samples; panel
-count). Stage 2/3 work from the brief and open originals only to
-spot-check a number — this stops the re-read loop that burned most of
-the context in M2.5.
+`eval-local/make_brief.py` (stdlib only, 357 lines) builds `brief.md`
+(178 lines, 12,275 B — in target) from `parsed_data.json` +
+`panel_data.json` + `task.md`. Re-run twice, outputs byte-identical.
+Spot-checks vs sources, all pass: V=115, Kd=0.85, Kzt=1.19; Cp
+samples (S14-B2 az180 = 0.5773, W13-B3 az45 = −0.4143, S09-B3 az225 =
+0.6081); 63 P-PANEL in the PC-S02 DXF; 16 deck codes vs CDS-B36; zone
+total 39,600 sf; Ke 0.8671; q 28.75/29.37/30.31 psf. Corrections found
+while building it: `panels_2024` is 63 panels (not 12 S01–S12 as the
+task brief assumed); draft had zones Z41/Z43 swapped (1,200 sf is Z43,
+the generator-yard notch — proven by zone rects + S-201 Note 8);
+PL10x5/8 compression 113 kips (112.5, round-half-up). Detail:
+`eval-local/BRIEF-REPORT.md`. Stage 2/3 work from the brief and open
+originals only to spot-check a number — this stops the re-read loop
+that burned most of the context in M2.5.
 
 ## 2. Tests
 
@@ -94,8 +99,19 @@ the context in M2.5.
   first (`proxy/start_low.sh`, log `proxy-m3-restart.log`, :4000 up with
   all 3 routes). Progress ~23:32 WIB: planner done, worker reading
   documents with code (ezdxf on S-201, pdfplumber on criteria/wind
-  studies, python-docx on OBD) — no `scripts/` output yet. Outcome,
-  grade, and token counts to be added below.
+  studies, python-docx on OBD) — no `scripts/` output yet.
+- **KILLED ~23:33 WIB by me (design bug, not the model):** the
+  skeleton checkpoint fired and ordered a `submission.zip` — but stage 1
+  is parse-only and must NOT write a zip; worse, it blocked input reads
+  while the parse still needed them. The checkpoint was hardcoded to
+  the full-task zip. **Fix (same night):** `SKELETON_TARGET` env
+  (default `output/submission.zip`); `skeleton_order(target)` builds
+  the order for the target; `run_tool` block messages name the target;
+  stage-1 run script exports
+  `SKELETON_TARGET="scripts/parsed_data.json"`. Unit test extended
+  (28 checks, ALL PASS). **Relaunched ~23:35 WIB** with the fixed
+  harness, fresh home workdir. Outcome, grade, and token counts to be
+  added below.
 
 ## 4. Kit check on Actions
 
