@@ -1,0 +1,34 @@
+You are working in the task workdir (bash starts there). The project documents are under this workdir — read `task.md` there first.
+
+## STAGE 1 — PARSE ONLY. Do not design anything. Do not write any deliverable.
+
+Your job is to turn the whole document set (project/, library/, templates/) into machine-readable JSON that later stages will compute from. Nothing has been pre-digested: every parameter the later stages need is in those files, including the analysis procedure the criteria requires and the verification example it publishes.
+
+Write a first COMPLETE version of the JSON files below within your first ~30 steps, then improve them in place: the last version on disk when the run ends is what gets used, and a run that ends with no JSON scores 0. An imperfect early parse earns partial credit.
+
+## What you must deliver (in the workdir)
+
+**1. `scripts/01_parse_inputs.py`** — the parser script (at most ~100 lines; split into `01a_...py` / `01b_...py` if it grows past that). It reads the input files and writes the two JSON files below. Use RELATIVE paths from the workdir (never hardcode `/filesystem/...` or any absolute path — the workdir moves between runs). Python libraries available: pandas, ezdxf, pdfplumber, openpyxl. Run the script after writing it so a syntax error is caught early.
+
+**2. `scripts/parsed_data.json`** — one JSON object with these keys:
+- `wind`: basic wind speed V, directionality Kd, topographic Kzt, exposure, importance, and any other wind parameters the criteria sets (with units).
+- `cp_dict`: pressure coefficients by patch and azimuth, from `WT-2026-07_Cp_by_azimuth.csv` (patch_id -> azimuth_deg -> cp).
+- `panels_2024`: the 2024 precast panel schedule (mark -> thickness, elevations, stations, concrete strength).
+- `zones`: deck zones (zone_id -> deck_code, area, anything the criteria gives).
+- `chords`, `collectors`: chord and collector lines (id -> section/length/location).
+- `framing`: joist/girder schedule.
+- `deck_catalogue`: deck codes -> shear stiffness G', capacity, cost data.
+- `chord_schedule`: chord sections -> properties/cost.
+- `criteria`: the analysis procedure the criteria requires (steps in order), the verification example VE-1 it publishes (inputs + expected outputs), the report stations the criteria fixes, and the acceptance limits.
+- `governing_docs`: which documents govern and which are SUPERSEDED or belong to a different building (name + why, so later stages do not use them).
+
+**3. `panel_data.json`** — the AS-BUILT precast panels parsed from the 2026 federated-model DXF (`PC-S02_Precast_Panel_Elevations_Rev2.dxf`, NOT the superseded Rev1): a list of panels, each with mark, type, PanelMark, WallLine, ThicknessMm, BaseElevationMm, TopElevationMm, StartStationMm, EndStationMm, ConcreteStrengthPsi.
+
+## Rules
+
+- Parse from the source files with code, not by hand and not by guessing. Every number in the JSONs must come from a file in this workdir.
+- The 2024 drawings/schedules and the 2026 as-built model DIFFER (the task says so) — keep them separate (`panels_2024` vs `panel_data.json`) and never mix them.
+- Keep each script small (at most ~100 lines); split the parse into several scripts that pass results through files if needed.
+- After writing each JSON, open it again and check it parses (`python3 -c "import json; json.load(open(...))"`) and spot-check 2–3 numbers against the source file.
+- When you are done, reply without calling a tool: a short summary of each JSON, where it is, and the key numbers. End your summary with one line per file:
+  DELIVERABLE <path> | <key numbers with units, comma-separated> | <script that produced them>
