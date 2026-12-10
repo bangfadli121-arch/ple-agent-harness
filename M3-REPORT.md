@@ -299,6 +299,32 @@ that burned most of the context in M2.5.
   master-key ditambahkan ke step proxy eval-subset.yml, di-push, lalu
   **eval run #2 (id 48484575913) dispatched** — watcher subagent
   polling tiap ~15 mnt (run panjang, job cap 6 jam).
+- **Eval subset run #2 (id 48484575913, 13:05–13:41 WIB): FAILURE —
+  kuota Coarena habis (bukan bug harness, bukan token HF).** Step
+  "Start the model proxy" SUCCESS (fix run #1 bekerja); gate HF_TOKEN
+  lolos DAN **token fine-grained `ple-kaggle-5` TERBUKTI bisa baca
+  dataset gated — 218 file `google/physical-engineerings-last-exam`
+  ter-download 100%**. Step "Run the dev subset" failure: ketiga task
+  skor 0,000 (`harness: NonZeroAgentExitCodeError`) — wind 689 dtk,
+  seismic 514 dtk, mv 526 dtk — penyebab sama ketiganya: Coarena 429
+  "Today's free usage is used up. It resets at 00:00 UTC" (harness
+  retry backoff 5s→15s→30s→60s→120s lalu menyerah). Wind sempat kerja
+  serius dulu (parse XLSX/DXF/IFC, 63 panel, ~492 ribu input token)
+  sebelum mati; seismic baru mulai (~13 ribu token); mv mati di
+  panggilan pertama. Kuota $5/hari yang sama juga dipakai kit-check
+  run #6 pagi itu. Artifact `eval-subset-run` (37,6 MB, 286 file)
+  tersimpan tapi isinya log + folder task kosong — "0 of 29 dev tasks
+  usable, 3 empty, 26 missing", server REFUSED — **tidak ada
+  artifacts/ yang bisa di-commit**.
+- **Rencana (10 Des 13:52 WIB): JANGAN re-dispatch hari ini — kuota
+  baru reset 00:00 UTC = 07:00 WIB, 11 Des 2026.** Cron satu-kali
+  `ple-eval-wind-redispatch` dipasang untuk **11 Des 07:05 WIB**:
+  ubah default input `tasks` jadi `wind-diaphragm-shear` saja, push,
+  dispatch, verifikasi run jalan, lalu kembalikan default ke 3 task
+  semula + spawn watcher. Alasan wind sendirian: wind saja ~492 ribu
+  input token, jadi 3 task sekaligus kemungkinan tidak muat dalam
+  kuota $5/hari. Seismic + mv menyusul setelah wind berhasil (hari
+  yang sama bila kuota sisa, kalau tidak hari berikutnya).
 - **Next:** record run #4's result here. Go/No-Go #3 is 26 Des, but the
   workflow should be green earlier.
 
