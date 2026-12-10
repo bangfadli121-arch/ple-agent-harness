@@ -233,6 +233,18 @@ that burned most of the context in M2.5.
   step.
 - **Run #4 (id 48476509363, dispatched 10 Des 12:02 WIB): IN PROGRESS**
   at time of writing — watcher subagent polling, report pending.
+- **Run #4 update (10 Des 12:03–12:04 WIB): FAILED at "Run kit check",
+  check `files`: "what looks like an API key or private key:
+  .proxy-venv/bin/litellm-gateway:952, .proxy-venv/bin/litellm-gateway:
+  139004".** False positive: the workflow installs the LiteLLM venv
+  INSIDE the repo (`.proxy-venv`), and kit check scans the whole entry
+  folder, so the third-party binary trips its secret scan. NOT a real
+  key. `submission.yaml` PASS. The fetch-depth 0 fix is PROVEN (the
+  300 s clone hang is gone; checkout took seconds). Fix (10 Des
+  ~12:09 WIB, pushed commit `ddd21ba5`): install the proxy venv at
+  `$HOME/.proxy-venv`, outside the workspace.
+- **Run #5 (id 48477359821, dispatched 10 Des 12:09 WIB): IN PROGRESS**
+  at time of writing — watcher subagent polling, report pending.
 - **Next:** record run #4's result here. Go/No-Go #3 is 26 Des, but the
   workflow should be green earlier.
 
