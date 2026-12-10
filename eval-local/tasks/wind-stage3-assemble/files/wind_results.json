@@ -1,0 +1,1886 @@
+{
+  "meta": {
+    "method": "DIAPH-MT 1.0 semi-rigid (salvage solver)",
+    "mesh_report_level": "L2 (H=5.0 ft)",
+    "gprime_map": {
+      "Z11": 17.8,
+      "Z12": 17.8,
+      "Z13": 17.8,
+      "Z21": 17.8,
+      "Z22": 20.47,
+      "Z23": 17.8,
+      "Z31": 17.8,
+      "Z32": 17.8,
+      "Z33": 17.8,
+      "Z41": 17.8,
+      "Z42": 17.8,
+      "Z43": 17.8
+    },
+    "loads": "ASD (0.6W), from line_loads_fixed.json",
+    "chord_area_solve_in2": 1.125,
+    "note_zone_areas": "Z23/Z32 net areas geometric (3200/3400); brief S5 lists them swapped"
+  },
+  "scenarios": {
+    "W01": {
+      "reactions_kips": {
+        "E": 18.29,
+        "E2": 5.31,
+        "N1": -49.72,
+        "N2": -13.02,
+        "S": -51.95,
+        "W": -22.56
+      },
+      "unit_shear_plf": {
+        "S": {
+          "0.25": 68.1,
+          "0.5": 39.2,
+          "0.75": 44.0
+        },
+        "N1": {
+          "0.25": 68.5,
+          "0.5": 2.1,
+          "0.75": 30.9
+        },
+        "N2": {
+          "0.25": 3.8,
+          "0.5": 26.5,
+          "0.75": 25.6
+        },
+        "W": {
+          "0.25": 1.7,
+          "0.5": 46.1,
+          "0.75": 11.3
+        },
+        "E": {
+          "0.25": 45.1,
+          "0.5": 10.8,
+          "0.75": 51.3
+        },
+        "E2": {
+          "0.25": 38.7,
+          "0.5": 31.5,
+          "0.75": 12.9
+        }
+      },
+      "chord_forces_kips": {
+        "C-S": {
+          "max_abs": 0.62,
+          "max_tension": 0.62,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.62
+        },
+        "C-N1": {
+          "max_abs": 0.59,
+          "max_tension": 0.59,
+          "max_compression": -0.4,
+          "ex_corner_max_abs": 0.52
+        },
+        "C-N2": {
+          "max_abs": 0.57,
+          "max_tension": 0.57,
+          "max_compression": -0.09,
+          "ex_corner_max_abs": 0.33
+        },
+        "C-E": {
+          "max_abs": 0.76,
+          "max_tension": 0.49,
+          "max_compression": -0.76,
+          "ex_corner_max_abs": 0.49
+        },
+        "C-E2": {
+          "max_abs": 0.8,
+          "max_tension": 0.0,
+          "max_compression": -0.8,
+          "ex_corner_max_abs": 0.5
+        },
+        "C-W": {
+          "max_abs": 0.76,
+          "max_tension": 0.43,
+          "max_compression": -0.76,
+          "ex_corner_max_abs": 0.5
+        },
+        "K-N2": {
+          "max_abs": 0.54,
+          "max_tension": 0.54,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.46
+        },
+        "K-E2": {
+          "max_abs": 0.76,
+          "max_tension": 0.76,
+          "max_compression": -0.46,
+          "ex_corner_max_abs": 0.76
+        },
+        "O-S": {
+          "max_abs": 0.48,
+          "max_tension": 0.48,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.48
+        },
+        "O-N": {
+          "max_abs": 0.7,
+          "max_tension": 0.7,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.7
+        },
+        "O-W": {
+          "max_abs": 0.82,
+          "max_tension": 0.0,
+          "max_compression": -0.82,
+          "ex_corner_max_abs": 0.81
+        },
+        "O-E": {
+          "max_abs": 0.86,
+          "max_tension": 0.0,
+          "max_compression": -0.86,
+          "ex_corner_max_abs": 0.79
+        }
+      },
+      "drift_in": {
+        "x_max_in": 0.0368,
+        "y_max_in": 0.1041,
+        "pier_mean_x_in": 0.0001,
+        "pier_max_x_in": 0.024,
+        "pier_mean_y_in": -0.008,
+        "pier_max_y_in": 0.0768
+      },
+      "max_unit_shear_plf": 122.9,
+      "zone_max_shear_plf": {
+        "Z11": 71.2,
+        "Z12": 119.4,
+        "Z13": 93.8,
+        "Z21": 60.3,
+        "Z22": 29.9,
+        "Z23": 34.4,
+        "Z31": 82.2,
+        "Z32": 115.6,
+        "Z33": 122.9,
+        "Z41": 79.5,
+        "Z42": 67.2,
+        "Z43": 91.8
+      },
+      "applied_resultant_kips": {
+        "x": 1.04,
+        "y": -114.68
+      },
+      "equilibrium_residual_kips": {
+        "x": 0.003,
+        "y": 0.006
+      },
+      "line_load_asd_plf": {
+        "E": -162.7,
+        "E2": -188.9,
+        "N1": 320.7,
+        "N2": 265.7,
+        "S": -170.9,
+        "W": -162.7
+      }
+    },
+    "W02": {
+      "reactions_kips": {
+        "E": -29.19,
+        "E2": 3.83,
+        "N1": -45.57,
+        "N2": -11.91,
+        "S": -48.15,
+        "W": -27.9
+      },
+      "unit_shear_plf": {
+        "S": {
+          "0.25": 62.3,
+          "0.5": 36.5,
+          "0.75": 43.0
+        },
+        "N1": {
+          "0.25": 62.2,
+          "0.5": 1.3,
+          "0.75": 29.4
+        },
+        "N2": {
+          "0.25": 7.0,
+          "0.5": 14.5,
+          "0.75": 25.2
+        },
+        "W": {
+          "0.25": 0.5,
+          "0.5": 59.7,
+          "0.75": 12.1
+        },
+        "E": {
+          "0.25": 83.6,
+          "0.5": 9.6,
+          "0.75": 79.5
+        },
+        "E2": {
+          "0.25": 26.9,
+          "0.5": 23.2,
+          "0.75": 7.3
+        }
+      },
+      "chord_forces_kips": {
+        "C-S": {
+          "max_abs": 0.76,
+          "max_tension": 0.44,
+          "max_compression": -0.76,
+          "ex_corner_max_abs": 0.4
+        },
+        "C-N1": {
+          "max_abs": 0.55,
+          "max_tension": 0.55,
+          "max_compression": -0.34,
+          "ex_corner_max_abs": 0.52
+        },
+        "C-N2": {
+          "max_abs": 0.55,
+          "max_tension": 0.0,
+          "max_compression": -0.55,
+          "ex_corner_max_abs": 0.55
+        },
+        "C-E": {
+          "max_abs": 0.59,
+          "max_tension": 0.59,
+          "max_compression": -0.58,
+          "ex_corner_max_abs": 0.45
+        },
+        "C-E2": {
+          "max_abs": 0.74,
+          "max_tension": 0.02,
+          "max_compression": -0.74,
+          "ex_corner_max_abs": 0.45
+        },
+        "C-W": {
+          "max_abs": 0.7,
+          "max_tension": 0.35,
+          "max_compression": -0.7,
+          "ex_corner_max_abs": 0.47
+        },
+        "K-N2": {
+          "max_abs": 0.33,
+          "max_tension": 0.33,
+          "max_compression": -0.16,
+          "ex_corner_max_abs": 0.33
+        },
+        "K-E2": {
+          "max_abs": 0.72,
+          "max_tension": 0.72,
+          "max_compression": -0.49,
+          "ex_corner_max_abs": 0.72
+        },
+        "O-S": {
+          "max_abs": 0.13,
+          "max_tension": 0.12,
+          "max_compression": -0.13,
+          "ex_corner_max_abs": 0.12
+        },
+        "O-N": {
+          "max_abs": 0.43,
+          "max_tension": 0.43,
+          "max_compression": -0.03,
+          "ex_corner_max_abs": 0.43
+        },
+        "O-W": {
+          "max_abs": 0.7,
+          "max_tension": 0.0,
+          "max_compression": -0.7,
+          "ex_corner_max_abs": 0.68
+        },
+        "O-E": {
+          "max_abs": 0.8,
+          "max_tension": 0.0,
+          "max_compression": -0.8,
+          "ex_corner_max_abs": 0.68
+        }
+      },
+      "drift_in": {
+        "x_max_in": 0.0616,
+        "y_max_in": 0.0954,
+        "pier_mean_x_in": -0.0037,
+        "pier_max_x_in": 0.0401,
+        "pier_mean_y_in": -0.0074,
+        "pier_max_y_in": 0.0702
+      },
+      "max_unit_shear_plf": 121.1,
+      "zone_max_shear_plf": {
+        "Z11": 86.6,
+        "Z12": 111.7,
+        "Z13": 87.4,
+        "Z21": 76.3,
+        "Z22": 24.6,
+        "Z23": 32.4,
+        "Z31": 78.6,
+        "Z32": 105.6,
+        "Z33": 111.6,
+        "Z41": 121.1,
+        "Z42": 102.6,
+        "Z43": 102.9
+      },
+      "applied_resultant_kips": {
+        "x": -53.26,
+        "y": -105.62
+      },
+      "equilibrium_residual_kips": {
+        "x": 0.0,
+        "y": 0.007
+      },
+      "line_load_asd_plf": {
+        "E": 226.7,
+        "E2": -177.4,
+        "N1": 294.5,
+        "N2": 234.3,
+        "S": -160.7,
+        "W": -159.0
+      }
+    },
+    "W03": {
+      "reactions_kips": {
+        "E": -32.77,
+        "E2": 4.33,
+        "N1": 13.95,
+        "N2": 4.05,
+        "S": -15.94,
+        "W": -30.0
+      },
+      "unit_shear_plf": {
+        "S": {
+          "0.25": 18.7,
+          "0.5": 11.8,
+          "0.75": 14.0
+        },
+        "N1": {
+          "0.25": 22.6,
+          "0.5": 2.5,
+          "0.75": 20.6
+        },
+        "N2": {
+          "0.25": 12.7,
+          "0.5": 19.3,
+          "0.75": 4.9
+        },
+        "W": {
+          "0.25": 1.0,
+          "0.5": 64.2,
+          "0.75": 13.0
+        },
+        "E": {
+          "0.25": 90.9,
+          "0.5": 14.8,
+          "0.75": 90.3
+        },
+        "E2": {
+          "0.25": 37.5,
+          "0.5": 41.9,
+          "0.75": 44.9
+        }
+      },
+      "chord_forces_kips": {
+        "C-S": {
+          "max_abs": 0.77,
+          "max_tension": 0.52,
+          "max_compression": -0.77,
+          "ex_corner_max_abs": 0.39
+        },
+        "C-N1": {
+          "max_abs": 0.69,
+          "max_tension": 0.69,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.69
+        },
+        "C-N2": {
+          "max_abs": 0.74,
+          "max_tension": 0.0,
+          "max_compression": -0.74,
+          "ex_corner_max_abs": 0.57
+        },
+        "C-E": {
+          "max_abs": 0.41,
+          "max_tension": 0.41,
+          "max_compression": -0.17,
+          "ex_corner_max_abs": 0.27
+        },
+        "C-E2": {
+          "max_abs": 0.26,
+          "max_tension": 0.26,
+          "max_compression": -0.0,
+          "ex_corner_max_abs": 0.26
+        },
+        "C-W": {
+          "max_abs": 0.31,
+          "max_tension": 0.31,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.31
+        },
+        "K-N2": {
+          "max_abs": 0.34,
+          "max_tension": 0.34,
+          "max_compression": -0.22,
+          "ex_corner_max_abs": 0.34
+        },
+        "K-E2": {
+          "max_abs": 0.41,
+          "max_tension": 0.41,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.41
+        },
+        "O-S": {
+          "max_abs": 0.29,
+          "max_tension": 0.0,
+          "max_compression": -0.29,
+          "ex_corner_max_abs": 0.29
+        },
+        "O-N": {
+          "max_abs": 0.29,
+          "max_tension": 0.01,
+          "max_compression": -0.29,
+          "ex_corner_max_abs": 0.29
+        },
+        "O-W": {
+          "max_abs": 0.81,
+          "max_tension": 0.81,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.77
+        },
+        "O-E": {
+          "max_abs": 0.75,
+          "max_tension": 0.75,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.74
+        }
+      },
+      "drift_in": {
+        "x_max_in": 0.0687,
+        "y_max_in": 0.0405,
+        "pier_mean_x_in": -0.0041,
+        "pier_max_x_in": 0.0447,
+        "pier_mean_y_in": 0.0001,
+        "pier_max_y_in": 0.0308
+      },
+      "max_unit_shear_plf": 118.6,
+      "zone_max_shear_plf": {
+        "Z11": 84.6,
+        "Z12": 25.6,
+        "Z13": 35.9,
+        "Z21": 80.7,
+        "Z22": 36.6,
+        "Z23": 34.2,
+        "Z31": 71.2,
+        "Z32": 55.0,
+        "Z33": 44.9,
+        "Z41": 117.5,
+        "Z42": 118.6,
+        "Z43": 100.4
+      },
+      "applied_resultant_kips": {
+        "x": -58.45,
+        "y": 2.06
+      },
+      "equilibrium_residual_kips": {
+        "x": -0.01,
+        "y": 0.002
+      },
+      "line_load_asd_plf": {
+        "E": 253.4,
+        "E2": -192.3,
+        "N1": -165.6,
+        "N2": -188.4,
+        "S": -162.7,
+        "W": -170.3
+      }
+    },
+    "W04": {
+      "reactions_kips": {
+        "E": -29.34,
+        "E2": 4.19,
+        "N1": 37.88,
+        "N2": 10.41,
+        "S": 54.02,
+        "W": -28.17
+      },
+      "unit_shear_plf": {
+        "S": {
+          "0.25": 67.2,
+          "0.5": 40.5,
+          "0.75": 45.6
+        },
+        "N1": {
+          "0.25": 57.1,
+          "0.5": 3.0,
+          "0.75": 17.9
+        },
+        "N2": {
+          "0.25": 13.8,
+          "0.5": 27.7,
+          "0.75": 16.5
+        },
+        "W": {
+          "0.25": 1.6,
+          "0.5": 61.1,
+          "0.75": 11.7
+        },
+        "E": {
+          "0.25": 79.1,
+          "0.5": 15.5,
+          "0.75": 79.3
+        },
+        "E2": {
+          "0.25": 37.8,
+          "0.5": 46.5,
+          "0.75": 58.5
+        }
+      },
+      "chord_forces_kips": {
+        "C-S": {
+          "max_abs": 0.59,
+          "max_tension": 0.58,
+          "max_compression": -0.59,
+          "ex_corner_max_abs": 0.4
+        },
+        "C-N1": {
+          "max_abs": 0.83,
+          "max_tension": 0.83,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.83
+        },
+        "C-N2": {
+          "max_abs": 0.72,
+          "max_tension": 0.0,
+          "max_compression": -0.72,
+          "ex_corner_max_abs": 0.54
+        },
+        "C-E": {
+          "max_abs": 0.59,
+          "max_tension": 0.59,
+          "max_compression": -0.49,
+          "ex_corner_max_abs": 0.41
+        },
+        "C-E2": {
+          "max_abs": 0.53,
+          "max_tension": 0.53,
+          "max_compression": -0.14,
+          "ex_corner_max_abs": 0.39
+        },
+        "C-W": {
+          "max_abs": 0.63,
+          "max_tension": 0.47,
+          "max_compression": -0.63,
+          "ex_corner_max_abs": 0.42
+        },
+        "K-N2": {
+          "max_abs": 0.32,
+          "max_tension": 0.32,
+          "max_compression": -0.16,
+          "ex_corner_max_abs": 0.32
+        },
+        "K-E2": {
+          "max_abs": 0.87,
+          "max_tension": 0.23,
+          "max_compression": -0.87,
+          "ex_corner_max_abs": 0.87
+        },
+        "O-S": {
+          "max_abs": 0.15,
+          "max_tension": 0.0,
+          "max_compression": -0.15,
+          "ex_corner_max_abs": 0.15
+        },
+        "O-N": {
+          "max_abs": 0.2,
+          "max_tension": 0.0,
+          "max_compression": -0.2,
+          "ex_corner_max_abs": 0.2
+        },
+        "O-W": {
+          "max_abs": 0.38,
+          "max_tension": 0.38,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.34
+        },
+        "O-E": {
+          "max_abs": 0.37,
+          "max_tension": 0.37,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.32
+        }
+      },
+      "drift_in": {
+        "x_max_in": 0.0611,
+        "y_max_in": 0.0737,
+        "pier_mean_x_in": -0.0037,
+        "pier_max_x_in": 0.0398,
+        "pier_mean_y_in": 0.0071,
+        "pier_max_y_in": 0.0542
+      },
+      "max_unit_shear_plf": 116.0,
+      "zone_max_shear_plf": {
+        "Z11": 98.8,
+        "Z12": 116.0,
+        "Z13": 100.2,
+        "Z21": 74.4,
+        "Z22": 25.9,
+        "Z23": 21.7,
+        "Z31": 73.3,
+        "Z32": 94.9,
+        "Z33": 97.7,
+        "Z41": 109.7,
+        "Z42": 106.6,
+        "Z43": 108.0
+      },
+      "applied_resultant_kips": {
+        "x": -53.33,
+        "y": 102.32
+      },
+      "equilibrium_residual_kips": {
+        "x": -0.011,
+        "y": 0.009
+      },
+      "line_load_asd_plf": {
+        "E": 225.6,
+        "E2": -180.8,
+        "N1": -206.0,
+        "N2": -180.6,
+        "S": 226.7,
+        "W": -161.0
+      }
+    },
+    "W05": {
+      "reactions_kips": {
+        "E": 18.12,
+        "E2": 5.6,
+        "N1": 40.39,
+        "N2": 11.53,
+        "S": 59.47,
+        "W": -22.51
+      },
+      "unit_shear_plf": {
+        "S": {
+          "0.25": 72.8,
+          "0.5": 44.5,
+          "0.75": 52.9
+        },
+        "N1": {
+          "0.25": 60.2,
+          "0.5": 2.5,
+          "0.75": 19.9
+        },
+        "N2": {
+          "0.25": 3.6,
+          "0.5": 20.0,
+          "0.75": 20.3
+        },
+        "W": {
+          "0.25": 0.6,
+          "0.5": 46.9,
+          "0.75": 10.6
+        },
+        "E": {
+          "0.25": 50.0,
+          "0.5": 4.3,
+          "0.75": 51.5
+        },
+        "E2": {
+          "0.25": 50.1,
+          "0.5": 56.4,
+          "0.75": 67.9
+        }
+      },
+      "chord_forces_kips": {
+        "C-S": {
+          "max_abs": 0.54,
+          "max_tension": 0.54,
+          "max_compression": -0.1,
+          "ex_corner_max_abs": 0.43
+        },
+        "C-N1": {
+          "max_abs": 0.86,
+          "max_tension": 0.86,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.86
+        },
+        "C-N2": {
+          "max_abs": 0.36,
+          "max_tension": 0.36,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.33
+        },
+        "C-E": {
+          "max_abs": 0.69,
+          "max_tension": 0.53,
+          "max_compression": -0.69,
+          "ex_corner_max_abs": 0.44
+        },
+        "C-E2": {
+          "max_abs": 0.56,
+          "max_tension": 0.56,
+          "max_compression": -0.12,
+          "ex_corner_max_abs": 0.4
+        },
+        "C-W": {
+          "max_abs": 0.64,
+          "max_tension": 0.5,
+          "max_compression": -0.64,
+          "ex_corner_max_abs": 0.41
+        },
+        "K-N2": {
+          "max_abs": 0.53,
+          "max_tension": 0.53,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.44
+        },
+        "K-E2": {
+          "max_abs": 0.97,
+          "max_tension": 0.33,
+          "max_compression": -0.97,
+          "ex_corner_max_abs": 0.97
+        },
+        "O-S": {
+          "max_abs": 0.34,
+          "max_tension": 0.34,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.34
+        },
+        "O-N": {
+          "max_abs": 0.26,
+          "max_tension": 0.26,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.13
+        },
+        "O-W": {
+          "max_abs": 0.33,
+          "max_tension": 0.33,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.27
+        },
+        "O-E": {
+          "max_abs": 0.39,
+          "max_tension": 0.39,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.28
+        }
+      },
+      "drift_in": {
+        "x_max_in": 0.0374,
+        "y_max_in": 0.078,
+        "pier_mean_x_in": 0.0001,
+        "pier_max_x_in": 0.0245,
+        "pier_mean_y_in": 0.0078,
+        "pier_max_y_in": 0.0583
+      },
+      "max_unit_shear_plf": 128.0,
+      "zone_max_shear_plf": {
+        "Z11": 79.7,
+        "Z12": 128.0,
+        "Z13": 110.5,
+        "Z21": 58.6,
+        "Z22": 26.3,
+        "Z23": 26.1,
+        "Z31": 72.6,
+        "Z32": 101.1,
+        "Z33": 103.1,
+        "Z41": 83.3,
+        "Z42": 63.6,
+        "Z43": 84.8
+      },
+      "applied_resultant_kips": {
+        "x": 1.2,
+        "y": 111.39
+      },
+      "equilibrium_residual_kips": {
+        "x": -0.008,
+        "y": -0.003
+      },
+      "line_load_asd_plf": {
+        "E": -163.5,
+        "E2": -189.3,
+        "N1": -217.3,
+        "N2": -192.4,
+        "S": 253.0,
+        "W": -162.6
+      }
+    },
+    "W06": {
+      "reactions_kips": {
+        "E": 22.03,
+        "E2": -5.49,
+        "N1": 37.23,
+        "N2": 10.89,
+        "S": 53.88,
+        "W": 37.43
+      },
+      "unit_shear_plf": {
+        "S": {
+          "0.25": 68.1,
+          "0.5": 40.0,
+          "0.75": 47.6
+        },
+        "N1": {
+          "0.25": 49.3,
+          "0.5": 0.4,
+          "0.75": 18.1
+        },
+        "N2": {
+          "0.25": 6.5,
+          "0.5": 12.8,
+          "0.75": 23.3
+        },
+        "W": {
+          "0.25": 0.5,
+          "0.5": 79.0,
+          "0.75": 16.8
+        },
+        "E": {
+          "0.25": 64.8,
+          "0.5": 6.8,
+          "0.75": 59.7
+        },
+        "E2": {
+          "0.25": 40.3,
+          "0.5": 37.4,
+          "0.75": 23.1
+        }
+      },
+      "chord_forces_kips": {
+        "C-S": {
+          "max_abs": 0.62,
+          "max_tension": 0.59,
+          "max_compression": -0.62,
+          "ex_corner_max_abs": 0.41
+        },
+        "C-N1": {
+          "max_abs": 0.69,
+          "max_tension": 0.04,
+          "max_compression": -0.69,
+          "ex_corner_max_abs": 0.59
+        },
+        "C-N2": {
+          "max_abs": 0.47,
+          "max_tension": 0.47,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.47
+        },
+        "C-E": {
+          "max_abs": 0.68,
+          "max_tension": 0.51,
+          "max_compression": -0.68,
+          "ex_corner_max_abs": 0.45
+        },
+        "C-E2": {
+          "max_abs": 0.59,
+          "max_tension": 0.59,
+          "max_compression": -0.09,
+          "ex_corner_max_abs": 0.32
+        },
+        "C-W": {
+          "max_abs": 0.55,
+          "max_tension": 0.55,
+          "max_compression": -0.44,
+          "ex_corner_max_abs": 0.4
+        },
+        "K-N2": {
+          "max_abs": 0.51,
+          "max_tension": 0.0,
+          "max_compression": -0.51,
+          "ex_corner_max_abs": 0.51
+        },
+        "K-E2": {
+          "max_abs": 0.88,
+          "max_tension": 0.39,
+          "max_compression": -0.88,
+          "ex_corner_max_abs": 0.88
+        },
+        "O-S": {
+          "max_abs": 0.15,
+          "max_tension": 0.04,
+          "max_compression": -0.15,
+          "ex_corner_max_abs": 0.15
+        },
+        "O-N": {
+          "max_abs": 0.4,
+          "max_tension": 0.0,
+          "max_compression": -0.4,
+          "ex_corner_max_abs": 0.4
+        },
+        "O-W": {
+          "max_abs": 0.33,
+          "max_tension": 0.33,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.33
+        },
+        "O-E": {
+          "max_abs": 0.42,
+          "max_tension": 0.42,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.33
+        }
+      },
+      "drift_in": {
+        "x_max_in": 0.0469,
+        "y_max_in": 0.0726,
+        "pier_mean_x_in": 0.0038,
+        "pier_max_x_in": 0.0367,
+        "pier_mean_y_in": 0.0071,
+        "pier_max_y_in": 0.0543
+      },
+      "max_unit_shear_plf": 117.3,
+      "zone_max_shear_plf": {
+        "Z11": 111.0,
+        "Z12": 117.3,
+        "Z13": 99.3,
+        "Z21": 99.8,
+        "Z22": 22.1,
+        "Z23": 27.7,
+        "Z31": 97.5,
+        "Z32": 89.6,
+        "Z33": 91.5,
+        "Z41": 101.8,
+        "Z42": 77.3,
+        "Z43": 84.3
+      },
+      "applied_resultant_kips": {
+        "x": 53.97,
+        "y": 102.0
+      },
+      "equilibrium_residual_kips": {
+        "x": 0.004,
+        "y": -0.003
+      },
+      "line_load_asd_plf": {
+        "E": -161.3,
+        "E2": 235.9,
+        "N1": -205.0,
+        "N2": -180.5,
+        "S": 226.1,
+        "W": 226.8
+      }
+    },
+    "W07": {
+      "reactions_kips": {
+        "E": 23.64,
+        "E2": -6.27,
+        "N1": 13.33,
+        "N2": 4.66,
+        "S": -15.84,
+        "W": 41.54
+      },
+      "unit_shear_plf": {
+        "S": {
+          "0.25": 17.5,
+          "0.5": 12.1,
+          "0.75": 11.6
+        },
+        "N1": {
+          "0.25": 14.4,
+          "0.5": 0.3,
+          "0.75": 20.9
+        },
+        "N2": {
+          "0.25": 9.5,
+          "0.5": 3.1,
+          "0.75": 12.7
+        },
+        "W": {
+          "0.25": 0.1,
+          "0.5": 88.7,
+          "0.75": 18.1
+        },
+        "E": {
+          "0.25": 67.1,
+          "0.5": 9.5,
+          "0.75": 62.4
+        },
+        "E2": {
+          "0.25": 48.0,
+          "0.5": 50.0,
+          "0.75": 44.4
+        }
+      },
+      "chord_forces_kips": {
+        "C-S": {
+          "max_abs": 0.79,
+          "max_tension": 0.53,
+          "max_compression": -0.79,
+          "ex_corner_max_abs": 0.39
+        },
+        "C-N1": {
+          "max_abs": 0.71,
+          "max_tension": 0.0,
+          "max_compression": -0.71,
+          "ex_corner_max_abs": 0.57
+        },
+        "C-N2": {
+          "max_abs": 0.47,
+          "max_tension": 0.47,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.44
+        },
+        "C-E": {
+          "max_abs": 0.4,
+          "max_tension": 0.4,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.4
+        },
+        "C-E2": {
+          "max_abs": 0.33,
+          "max_tension": 0.33,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.18
+        },
+        "C-W": {
+          "max_abs": 0.4,
+          "max_tension": 0.4,
+          "max_compression": -0.04,
+          "ex_corner_max_abs": 0.28
+        },
+        "K-N2": {
+          "max_abs": 0.56,
+          "max_tension": 0.0,
+          "max_compression": -0.56,
+          "ex_corner_max_abs": 0.56
+        },
+        "K-E2": {
+          "max_abs": 0.39,
+          "max_tension": 0.39,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.39
+        },
+        "O-S": {
+          "max_abs": 0.24,
+          "max_tension": 0.0,
+          "max_compression": -0.24,
+          "ex_corner_max_abs": 0.24
+        },
+        "O-N": {
+          "max_abs": 0.47,
+          "max_tension": 0.0,
+          "max_compression": -0.47,
+          "ex_corner_max_abs": 0.47
+        },
+        "O-W": {
+          "max_abs": 0.76,
+          "max_tension": 0.76,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.76
+        },
+        "O-E": {
+          "max_abs": 0.79,
+          "max_tension": 0.79,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.75
+        }
+      },
+      "drift_in": {
+        "x_max_in": 0.0499,
+        "y_max_in": 0.0394,
+        "pier_mean_x_in": 0.0041,
+        "pier_max_x_in": 0.0406,
+        "pier_mean_y_in": 0.0001,
+        "pier_max_y_in": 0.0297
+      },
+      "max_unit_shear_plf": 115.2,
+      "zone_max_shear_plf": {
+        "Z11": 115.2,
+        "Z12": 23.8,
+        "Z13": 36.5,
+        "Z21": 109.0,
+        "Z22": 41.4,
+        "Z23": 24.5,
+        "Z31": 103.1,
+        "Z32": 46.1,
+        "Z33": 69.6,
+        "Z41": 86.3,
+        "Z42": 83.3,
+        "Z43": 70.0
+      },
+      "applied_resultant_kips": {
+        "x": 58.91,
+        "y": 2.15
+      },
+      "equilibrium_residual_kips": {
+        "x": 0.005,
+        "y": 0.001
+      },
+      "line_load_asd_plf": {
+        "E": -171.8,
+        "E2": 264.0,
+        "N1": -164.9,
+        "N2": -190.1,
+        "S": -162.3,
+        "W": 252.3
+      }
+    },
+    "W08": {
+      "reactions_kips": {
+        "E": 22.11,
+        "E2": -5.78,
+        "N1": -46.11,
+        "N2": -11.4,
+        "S": -48.22,
+        "W": 37.02
+      },
+      "unit_shear_plf": {
+        "S": {
+          "0.25": 61.4,
+          "0.5": 36.9,
+          "0.75": 41.0
+        },
+        "N1": {
+          "0.25": 69.7,
+          "0.5": 3.8,
+          "0.75": 29.1
+        },
+        "N2": {
+          "0.25": 13.2,
+          "0.5": 29.3,
+          "0.75": 18.3
+        },
+        "W": {
+          "0.25": 1.6,
+          "0.5": 79.1,
+          "0.75": 16.1
+        },
+        "E": {
+          "0.25": 60.1,
+          "0.5": 12.6,
+          "0.75": 59.3
+        },
+        "E2": {
+          "0.25": 50.6,
+          "0.5": 60.2,
+          "0.75": 73.7
+        }
+      },
+      "chord_forces_kips": {
+        "C-S": {
+          "max_abs": 0.75,
+          "max_tension": 0.42,
+          "max_compression": -0.75,
+          "ex_corner_max_abs": 0.4
+        },
+        "C-N1": {
+          "max_abs": 1.13,
+          "max_tension": 0.0,
+          "max_compression": -1.13,
+          "ex_corner_max_abs": 1.13
+        },
+        "C-N2": {
+          "max_abs": 0.57,
+          "max_tension": 0.57,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.46
+        },
+        "C-E": {
+          "max_abs": 0.66,
+          "max_tension": 0.4,
+          "max_compression": -0.66,
+          "ex_corner_max_abs": 0.42
+        },
+        "C-E2": {
+          "max_abs": 0.68,
+          "max_tension": 0.08,
+          "max_compression": -0.68,
+          "ex_corner_max_abs": 0.52
+        },
+        "C-W": {
+          "max_abs": 0.62,
+          "max_tension": 0.54,
+          "max_compression": -0.62,
+          "ex_corner_max_abs": 0.49
+        },
+        "K-N2": {
+          "max_abs": 0.49,
+          "max_tension": 0.0,
+          "max_compression": -0.49,
+          "ex_corner_max_abs": 0.49
+        },
+        "K-E2": {
+          "max_abs": 0.71,
+          "max_tension": 0.71,
+          "max_compression": -0.34,
+          "ex_corner_max_abs": 0.71
+        },
+        "O-S": {
+          "max_abs": 0.12,
+          "max_tension": 0.12,
+          "max_compression": -0.05,
+          "ex_corner_max_abs": 0.12
+        },
+        "O-N": {
+          "max_abs": 0.23,
+          "max_tension": 0.23,
+          "max_compression": -0.05,
+          "ex_corner_max_abs": 0.23
+        },
+        "O-W": {
+          "max_abs": 0.76,
+          "max_tension": 0.0,
+          "max_compression": -0.76,
+          "ex_corner_max_abs": 0.69
+        },
+        "O-E": {
+          "max_abs": 0.75,
+          "max_tension": 0.0,
+          "max_compression": -0.75,
+          "ex_corner_max_abs": 0.67
+        }
+      },
+      "drift_in": {
+        "x_max_in": 0.0462,
+        "y_max_in": 0.0962,
+        "pier_mean_x_in": 0.0037,
+        "pier_max_x_in": 0.036,
+        "pier_mean_y_in": -0.0074,
+        "pier_max_y_in": 0.0711
+      },
+      "max_unit_shear_plf": 118.4,
+      "zone_max_shear_plf": {
+        "Z11": 118.4,
+        "Z12": 110.3,
+        "Z13": 88.3,
+        "Z21": 95.9,
+        "Z22": 28.6,
+        "Z23": 22.5,
+        "Z31": 97.5,
+        "Z32": 110.6,
+        "Z33": 117.5,
+        "Z41": 88.0,
+        "Z42": 81.0,
+        "Z43": 86.9
+      },
+      "applied_resultant_kips": {
+        "x": 53.35,
+        "y": -105.73
+      },
+      "equilibrium_residual_kips": {
+        "x": 0.002,
+        "y": -0.0
+      },
+      "line_load_asd_plf": {
+        "E": -160.0,
+        "E2": 236.4,
+        "N1": 294.6,
+        "N2": 233.5,
+        "S": -161.2,
+        "W": 224.5
+      }
+    },
+    "W09": {
+      "reactions_kips": {
+        "E": 18.1,
+        "E2": -0.61,
+        "N1": -44.13,
+        "N2": -3.55,
+        "S": -38.33,
+        "W": -16.7
+      },
+      "unit_shear_plf": {
+        "S": {
+          "0.25": 70.0,
+          "0.5": 36.2,
+          "0.75": 11.3
+        },
+        "N1": {
+          "0.25": 75.0,
+          "0.5": 6.7,
+          "0.75": 26.7
+        },
+        "N2": {
+          "0.25": 0.1,
+          "0.5": 8.5,
+          "0.75": 0.6
+        },
+        "W": {
+          "0.25": 2.1,
+          "0.5": 31.8,
+          "0.75": 11.9
+        },
+        "E": {
+          "0.25": 70.1,
+          "0.5": 4.9,
+          "0.75": 32.1
+        },
+        "E2": {
+          "0.25": 1.0,
+          "0.5": 3.9,
+          "0.75": 16.0
+        }
+      },
+      "chord_forces_kips": {
+        "C-S": {
+          "max_abs": 0.81,
+          "max_tension": 0.81,
+          "max_compression": -0.35,
+          "ex_corner_max_abs": 0.81
+        },
+        "C-N1": {
+          "max_abs": 0.74,
+          "max_tension": 0.74,
+          "max_compression": -0.13,
+          "ex_corner_max_abs": 0.74
+        },
+        "C-N2": {
+          "max_abs": 0.31,
+          "max_tension": 0.31,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.31
+        },
+        "C-E": {
+          "max_abs": 0.24,
+          "max_tension": 0.2,
+          "max_compression": -0.24,
+          "ex_corner_max_abs": 0.2
+        },
+        "C-E2": {
+          "max_abs": 0.38,
+          "max_tension": 0.0,
+          "max_compression": -0.38,
+          "ex_corner_max_abs": 0.22
+        },
+        "C-W": {
+          "max_abs": 0.92,
+          "max_tension": 0.69,
+          "max_compression": -0.92,
+          "ex_corner_max_abs": 0.59
+        },
+        "K-N2": {
+          "max_abs": 0.57,
+          "max_tension": 0.57,
+          "max_compression": -0.12,
+          "ex_corner_max_abs": 0.57
+        },
+        "K-E2": {
+          "max_abs": 0.35,
+          "max_tension": 0.35,
+          "max_compression": -0.28,
+          "ex_corner_max_abs": 0.35
+        },
+        "O-S": {
+          "max_abs": 0.37,
+          "max_tension": 0.37,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.37
+        },
+        "O-N": {
+          "max_abs": 0.55,
+          "max_tension": 0.55,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.55
+        },
+        "O-W": {
+          "max_abs": 0.63,
+          "max_tension": 0.0,
+          "max_compression": -0.63,
+          "ex_corner_max_abs": 0.62
+        },
+        "O-E": {
+          "max_abs": 0.64,
+          "max_tension": 0.0,
+          "max_compression": -0.64,
+          "ex_corner_max_abs": 0.59
+        }
+      },
+      "drift_in": {
+        "x_max_in": 0.0424,
+        "y_max_in": 0.0784,
+        "pier_mean_x_in": 0.0001,
+        "pier_max_x_in": 0.028,
+        "pier_mean_y_in": -0.006,
+        "pier_max_y_in": 0.0578
+      },
+      "max_unit_shear_plf": 136.3,
+      "zone_max_shear_plf": {
+        "Z11": 103.2,
+        "Z12": 108.0,
+        "Z13": 64.6,
+        "Z21": 58.5,
+        "Z22": 33.1,
+        "Z23": 22.9,
+        "Z31": 136.3,
+        "Z32": 106.0,
+        "Z33": 76.7,
+        "Z41": 101.1,
+        "Z42": 49.9,
+        "Z43": 26.0
+      },
+      "applied_resultant_kips": {
+        "x": 0.78,
+        "y": -86.01
+      },
+      "equilibrium_residual_kips": {
+        "x": -0.008,
+        "y": -0.003
+      },
+      "line_load_asd_plf": {
+        "E": -122.0,
+        "E2": -141.7,
+        "N1": 240.5,
+        "N2": 199.3,
+        "S": -128.2,
+        "W": -122.0
+      }
+    },
+    "W10": {
+      "reactions_kips": {
+        "E": 9.34,
+        "E2": 8.57,
+        "N1": -30.44,
+        "N2": -15.98,
+        "S": -39.59,
+        "W": -17.13
+      },
+      "unit_shear_plf": {
+        "S": {
+          "0.25": 32.1,
+          "0.5": 22.6,
+          "0.75": 54.6
+        },
+        "N1": {
+          "0.25": 27.7,
+          "0.5": 9.8,
+          "0.75": 19.6
+        },
+        "N2": {
+          "0.25": 5.7,
+          "0.5": 31.3,
+          "0.75": 37.9
+        },
+        "W": {
+          "0.25": 0.5,
+          "0.5": 37.4,
+          "0.75": 5.0
+        },
+        "E": {
+          "0.25": 2.5,
+          "0.5": 11.3,
+          "0.75": 44.9
+        },
+        "E2": {
+          "0.25": 57.0,
+          "0.5": 51.2,
+          "0.75": 35.3
+        }
+      },
+      "chord_forces_kips": {
+        "C-S": {
+          "max_abs": 0.8,
+          "max_tension": 0.8,
+          "max_compression": -0.37,
+          "ex_corner_max_abs": 0.8
+        },
+        "C-N1": {
+          "max_abs": 0.64,
+          "max_tension": 0.64,
+          "max_compression": -0.58,
+          "ex_corner_max_abs": 0.64
+        },
+        "C-N2": {
+          "max_abs": 0.6,
+          "max_tension": 0.6,
+          "max_compression": -0.36,
+          "ex_corner_max_abs": 0.36
+        },
+        "C-E": {
+          "max_abs": 0.9,
+          "max_tension": 0.74,
+          "max_compression": -0.9,
+          "ex_corner_max_abs": 0.55
+        },
+        "C-E2": {
+          "max_abs": 0.82,
+          "max_tension": 0.01,
+          "max_compression": -0.82,
+          "ex_corner_max_abs": 0.54
+        },
+        "C-W": {
+          "max_abs": 0.21,
+          "max_tension": 0.2,
+          "max_compression": -0.21,
+          "ex_corner_max_abs": 0.2
+        },
+        "K-N2": {
+          "max_abs": 0.64,
+          "max_tension": 0.64,
+          "max_compression": -0.03,
+          "ex_corner_max_abs": 0.64
+        },
+        "K-E2": {
+          "max_abs": 0.8,
+          "max_tension": 0.8,
+          "max_compression": -0.41,
+          "ex_corner_max_abs": 0.8
+        },
+        "O-S": {
+          "max_abs": 0.36,
+          "max_tension": 0.36,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.36
+        },
+        "O-N": {
+          "max_abs": 0.5,
+          "max_tension": 0.5,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.5
+        },
+        "O-W": {
+          "max_abs": 0.6,
+          "max_tension": 0.0,
+          "max_compression": -0.6,
+          "ex_corner_max_abs": 0.6
+        },
+        "O-E": {
+          "max_abs": 0.66,
+          "max_tension": 0.0,
+          "max_compression": -0.66,
+          "ex_corner_max_abs": 0.59
+        }
+      },
+      "drift_in": {
+        "x_max_in": 0.0428,
+        "y_max_in": 0.0779,
+        "pier_mean_x_in": 0.0001,
+        "pier_max_x_in": 0.029,
+        "pier_mean_y_in": -0.006,
+        "pier_max_y_in": 0.0585
+      },
+      "max_unit_shear_plf": 127.2,
+      "zone_max_shear_plf": {
+        "Z11": 107.4,
+        "Z12": 81.3,
+        "Z13": 82.4,
+        "Z21": 57.2,
+        "Z22": 24.7,
+        "Z23": 34.1,
+        "Z31": 40.9,
+        "Z32": 67.4,
+        "Z33": 112.5,
+        "Z41": 115.1,
+        "Z42": 66.6,
+        "Z43": 127.2
+      },
+      "applied_resultant_kips": {
+        "x": 0.78,
+        "y": -86.01
+      },
+      "equilibrium_residual_kips": {
+        "x": 0.002,
+        "y": -0.003
+      },
+      "line_load_asd_plf": {
+        "E": -122.0,
+        "E2": -141.7,
+        "N1": 240.5,
+        "N2": 199.3,
+        "S": -128.2,
+        "W": -122.0
+      }
+    },
+    "W11": {
+      "reactions_kips": {
+        "E": -21.68,
+        "E2": 0.2,
+        "N1": 5.93,
+        "N2": 7.15,
+        "S": -11.53,
+        "W": -22.36
+      },
+      "unit_shear_plf": {
+        "S": {
+          "0.25": 26.6,
+          "0.5": 13.4,
+          "0.75": 3.8
+        },
+        "N1": {
+          "0.25": 1.3,
+          "0.5": 7.3,
+          "0.75": 13.1
+        },
+        "N2": {
+          "0.25": 11.4,
+          "0.5": 22.0,
+          "0.75": 16.1
+        },
+        "W": {
+          "0.25": 0.3,
+          "0.5": 46.3,
+          "0.75": 12.0
+        },
+        "E": {
+          "0.25": 44.1,
+          "0.5": 13.2,
+          "0.75": 71.9
+        },
+        "E2": {
+          "0.25": 9.5,
+          "0.5": 13.1,
+          "0.75": 16.7
+        }
+      },
+      "chord_forces_kips": {
+        "C-S": {
+          "max_abs": 0.4,
+          "max_tension": 0.31,
+          "max_compression": -0.4,
+          "ex_corner_max_abs": 0.36
+        },
+        "C-N1": {
+          "max_abs": 0.73,
+          "max_tension": 0.73,
+          "max_compression": -0.08,
+          "ex_corner_max_abs": 0.73
+        },
+        "C-N2": {
+          "max_abs": 0.67,
+          "max_tension": 0.03,
+          "max_compression": -0.67,
+          "ex_corner_max_abs": 0.34
+        },
+        "C-E": {
+          "max_abs": 0.53,
+          "max_tension": 0.53,
+          "max_compression": -0.11,
+          "ex_corner_max_abs": 0.32
+        },
+        "C-E2": {
+          "max_abs": 0.34,
+          "max_tension": 0.34,
+          "max_compression": -0.01,
+          "ex_corner_max_abs": 0.3
+        },
+        "C-W": {
+          "max_abs": 0.39,
+          "max_tension": 0.39,
+          "max_compression": -0.04,
+          "ex_corner_max_abs": 0.29
+        },
+        "K-N2": {
+          "max_abs": 0.24,
+          "max_tension": 0.24,
+          "max_compression": -0.16,
+          "ex_corner_max_abs": 0.24
+        },
+        "K-E2": {
+          "max_abs": 0.18,
+          "max_tension": 0.18,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.18
+        },
+        "O-S": {
+          "max_abs": 0.2,
+          "max_tension": 0.0,
+          "max_compression": -0.2,
+          "ex_corner_max_abs": 0.2
+        },
+        "O-N": {
+          "max_abs": 0.19,
+          "max_tension": 0.01,
+          "max_compression": -0.19,
+          "ex_corner_max_abs": 0.19
+        },
+        "O-W": {
+          "max_abs": 0.6,
+          "max_tension": 0.6,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.57
+        },
+        "O-E": {
+          "max_abs": 0.57,
+          "max_tension": 0.57,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.55
+        }
+      },
+      "drift_in": {
+        "x_max_in": 0.0458,
+        "y_max_in": 0.0319,
+        "pier_mean_x_in": -0.0031,
+        "pier_max_x_in": 0.0312,
+        "pier_mean_y_in": 0.0001,
+        "pier_max_y_in": 0.0237
+      },
+      "max_unit_shear_plf": 109.9,
+      "zone_max_shear_plf": {
+        "Z11": 46.4,
+        "Z12": 30.3,
+        "Z13": 27.2,
+        "Z21": 65.5,
+        "Z22": 30.5,
+        "Z23": 21.7,
+        "Z31": 90.3,
+        "Z32": 41.0,
+        "Z33": 57.6,
+        "Z41": 68.4,
+        "Z42": 89.3,
+        "Z43": 109.9
+      },
+      "applied_resultant_kips": {
+        "x": -43.84,
+        "y": 1.55
+      },
+      "equilibrium_residual_kips": {
+        "x": 0.003,
+        "y": -0.003
+      },
+      "line_load_asd_plf": {
+        "E": 190.1,
+        "E2": -144.2,
+        "N1": -124.2,
+        "N2": -141.3,
+        "S": -122.1,
+        "W": -127.8
+      }
+    },
+    "W12": {
+      "reactions_kips": {
+        "E": -27.48,
+        "E2": 6.29,
+        "N1": 15.0,
+        "N2": -1.09,
+        "S": -12.37,
+        "W": -22.65
+      },
+      "unit_shear_plf": {
+        "S": {
+          "0.25": 1.4,
+          "0.5": 4.3,
+          "0.75": 24.9
+        },
+        "N1": {
+          "0.25": 32.6,
+          "0.5": 3.6,
+          "0.75": 17.9
+        },
+        "N2": {
+          "0.25": 7.7,
+          "0.5": 6.9,
+          "0.75": 8.6
+        },
+        "W": {
+          "0.25": 1.3,
+          "0.5": 50.0,
+          "0.75": 7.5
+        },
+        "E": {
+          "0.25": 92.2,
+          "0.5": 9.0,
+          "0.75": 63.5
+        },
+        "E2": {
+          "0.25": 46.7,
+          "0.5": 49.7,
+          "0.75": 50.7
+        }
+      },
+      "chord_forces_kips": {
+        "C-S": {
+          "max_abs": 0.75,
+          "max_tension": 0.57,
+          "max_compression": -0.75,
+          "ex_corner_max_abs": 0.38
+        },
+        "C-N1": {
+          "max_abs": 0.47,
+          "max_tension": 0.47,
+          "max_compression": -0.03,
+          "ex_corner_max_abs": 0.41
+        },
+        "C-N2": {
+          "max_abs": 0.57,
+          "max_tension": 0.0,
+          "max_compression": -0.57,
+          "ex_corner_max_abs": 0.52
+        },
+        "C-E": {
+          "max_abs": 0.51,
+          "max_tension": 0.51,
+          "max_compression": -0.15,
+          "ex_corner_max_abs": 0.34
+        },
+        "C-E2": {
+          "max_abs": 0.11,
+          "max_tension": 0.11,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.11
+        },
+        "C-W": {
+          "max_abs": 0.42,
+          "max_tension": 0.42,
+          "max_compression": -0.1,
+          "ex_corner_max_abs": 0.33
+        },
+        "K-N2": {
+          "max_abs": 0.45,
+          "max_tension": 0.45,
+          "max_compression": -0.23,
+          "ex_corner_max_abs": 0.45
+        },
+        "K-E2": {
+          "max_abs": 0.45,
+          "max_tension": 0.45,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.45
+        },
+        "O-S": {
+          "max_abs": 0.23,
+          "max_tension": 0.0,
+          "max_compression": -0.23,
+          "ex_corner_max_abs": 0.23
+        },
+        "O-N": {
+          "max_abs": 0.25,
+          "max_tension": 0.0,
+          "max_compression": -0.25,
+          "ex_corner_max_abs": 0.25
+        },
+        "O-W": {
+          "max_abs": 0.62,
+          "max_tension": 0.62,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.59
+        },
+        "O-E": {
+          "max_abs": 0.57,
+          "max_tension": 0.57,
+          "max_compression": 0.0,
+          "ex_corner_max_abs": 0.56
+        }
+      },
+      "drift_in": {
+        "x_max_in": 0.0572,
+        "y_max_in": 0.0306,
+        "pier_mean_x_in": -0.0031,
+        "pier_max_x_in": 0.0388,
+        "pier_mean_y_in": 0.0001,
+        "pier_max_y_in": 0.0225
+      },
+      "max_unit_shear_plf": 135.7,
+      "zone_max_shear_plf": {
+        "Z11": 111.5,
+        "Z12": 15.0,
+        "Z13": 34.9,
+        "Z21": 69.7,
+        "Z22": 24.4,
+        "Z23": 29.6,
+        "Z31": 54.3,
+        "Z32": 42.1,
+        "Z33": 61.1,
+        "Z41": 135.7,
+        "Z42": 88.6,
+        "Z43": 65.0
+      },
+      "applied_resultant_kips": {
+        "x": -43.84,
+        "y": 1.55
+      },
+      "equilibrium_residual_kips": {
+        "x": 0.003,
+        "y": 0.007
+      },
+      "line_load_asd_plf": {
+        "E": 190.1,
+        "E2": -144.2,
+        "N1": -124.2,
+        "N2": -141.3,
+        "S": -122.1,
+        "W": -127.8
+      }
+    }
+  },
+  "convergence_measure_pct_L2_to_L3_W01_Wline": 6.737588652482268
+}
