@@ -1,0 +1,51 @@
+{
+  "levels": [
+    {
+      "mesh_size_ft": 10.0,
+      "elements": 396,
+      "nodes": 445,
+      "max_unit_shear_plf": 74.2,
+      "key_reaction_kips": -24.48,
+      "reactions_W01_kips": {
+        "E": 19.78,
+        "E2": 5.74,
+        "N1": -50.89,
+        "N2": -12.79,
+        "S": -51.0,
+        "W": -24.48
+      }
+    },
+    {
+      "mesh_size_ft": 5.0,
+      "elements": 1584,
+      "nodes": 1682,
+      "max_unit_shear_plf": 122.9,
+      "key_reaction_kips": -22.56,
+      "reactions_W01_kips": {
+        "E": 18.29,
+        "E2": 5.31,
+        "N1": -49.72,
+        "N2": -13.02,
+        "S": -51.95,
+        "W": -22.56
+      }
+    },
+    {
+      "mesh_size_ft": 2.5,
+      "elements": 6336,
+      "nodes": 6532,
+      "max_unit_shear_plf": 221.0,
+      "key_reaction_kips": -21.04,
+      "reactions_W01_kips": {
+        "E": 17.22,
+        "E2": 4.86,
+        "N1": -49.46,
+        "N2": -12.86,
+        "S": -52.37,
+        "W": -21.04
+      }
+    }
+  ],
+  "measure_pct_L2_to_L3_W01_Wline": 6.737588652482268,
+  "acceptance_pct": 5.0
+}
