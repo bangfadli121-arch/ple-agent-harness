@@ -106,9 +106,11 @@ PLAN_SHARE = 0.1
 CHECK_SHARE = 0.25
 # [PLE] skeleton checkpoint (M3): the worker's first phase wraps up when
 # this share of the time is left; if output/submission.zip does not exist
-# then, the harness injects a skeleton-first order and blocks further reads
-# of the task input set until the zip exists. Prompt-only "skeleton early"
-# did not bind in M2.5 (four wind runs, no zip), so this is enforced.
+# then, the harness injects a skeleton-first order and (unless
+# SKELETON_BLOCK_READS=0, used by parse stages whose target can only be
+# produced by reading the inputs) blocks further reads of the task input
+# set until the zip exists. Prompt-only "skeleton early" did not bind in
+# M2.5 (four wind runs, no zip), so this is enforced.
 SKELETON_CHECK_LEFT = 0.40
 # [PLE M3] what the checkpoint requires to exist. The full task wants
 # output/submission.zip; a split-run stage wants its own deliverable
@@ -117,6 +119,12 @@ SKELETON_CHECK_LEFT = 0.40
 # ordered to write a zip it was told NOT to write, with its input reads
 # blocked (caught live in the first M3 stage-1 run, 9 Dec ~23:33 WIB).
 SKELETON_TARGET = os.environ.get("SKELETON_TARGET", "output/submission.zip")
+# [PLE M3 retry] whether phase 2 blocks input reads when the target is
+# missing. For a parse-only stage the target can ONLY be produced by
+# reading the inputs, so blocking reads is self-defeating (caught in the
+# first M3 stage-1 run). Parse-stage run scripts set
+# SKELETON_BLOCK_READS=0; the full task keeps the default 1.
+SKELETON_BLOCK_READS = os.environ.get("SKELETON_BLOCK_READS", "1") == "1"
 # a check or a fix round starts only with this long to work before its own
 # wrap-up
 MIN_STEP_SEC = 120
@@ -204,19 +212,32 @@ def _reads_input(text, input_paths):
 
 
 # [PLE] skeleton checkpoint order (M3), injected when the checkpoint
-# target does not exist. It names the target explicitly and tells the
-# model reads of the input set are blocked until it exists.
-def skeleton_order(target):
+# target does not exist. It names the target explicitly. When
+# block_reads is True it tells the model reads of the input set are
+# blocked until the target exists; when False (parse stage) reads stay
+# open and the order is to write from what has already been read.
+def skeleton_order(target, block_reads=True):
+  if block_reads:
+    return (
+        f"SKELETON CHECKPOINT: no {target} exists and the time budget is"
+        " more than half spent. Stop reading the task documents — reads of"
+        " the input document set are BLOCKED until the target file exists."
+        f" Write a COMPLETE first version of {target} NOW, using the"
+        " templates and whatever numbers, scripts and JSON files you already"
+        " have (best current values are fine — an imperfect early version"
+        " earns partial credit, no file scores 0). Once the target exists on"
+        " disk, reads unblock and you may keep improving it in place. Do not"
+        " reply with text only: call the tools and produce the file."
+    )
   return (
       f"SKELETON CHECKPOINT: no {target} exists and the time budget is"
-      " more than half spent. Stop reading the task documents — reads of"
-      " the input document set are BLOCKED until the target file exists."
-      f" Write a COMPLETE first version of {target} NOW, using the"
-      " templates and whatever numbers, scripts and JSON files you already"
-      " have (best current values are fine — an imperfect early version"
-      " earns partial credit, no file scores 0). Once the target exists on"
-      " disk, reads unblock and you may keep improving it in place. Do not"
-      " reply with text only: call the tools and produce the file."
+      " more than half spent. Write a COMPLETE first version of"
+      f" {target} NOW, from the numbers, scripts and JSON files you"
+      " already have (best current values are fine — an imperfect early"
+      " version earns partial credit, no file scores 0). Reads of the"
+      " input documents stay OPEN — you may keep reading sources while"
+      " you write. Do not reply with text only: call the tools and"
+      " produce the file."
   )
 #   DELIVERABLE <path> | <numbers> | <formula>
 # A formula starting with "csv:" triggers a recomputation check:
@@ -763,7 +784,22 @@ async def solve(session):
           " tools/call; reuse the Mcp-Session-Id header the server returns):\n"
           + "\n".join(catalog[:50])
       )
-    work = conversation(WORKER, session, worker_prompt)
+    # [PLE M3 retry] the WORKER prompt's skeleton line orders "stop reading
+    # and write submission.zip, reads stay blocked". For a parse stage
+    # (SKELETON_BLOCK_READS=0) that is wrong on both counts — the stage
+    # target is produced BY reading, and no zip is ever written — so swap
+    # the line for the open-reads version before the worker starts.
+    worker_system = WORKER
+    if not SKELETON_BLOCK_READS:
+      worker_system = worker_system.replace(
+          "[PLE] If you receive a SKELETON CHECKPOINT message, stop reading the task\n"
+          "documents at once and write a complete submission.zip immediately — reads of\n"
+          "the input documents stay blocked until the zip exists on disk.",
+          "[PLE] If you receive a SKELETON CHECKPOINT message, write a complete first"
+          " version of the stage target immediately from what you have already read —"
+          " reads of the input documents stay OPEN for this stage, so keep reading"
+          " sources while you write. Never write output/submission.zip in a parse stage.")
+    work = conversation(worker_system, session, worker_prompt)
     # [PLE M3] worker phase 1 runs to the skeleton checkpoint; if the
     # checkpoint target (SKELETON_TARGET: submission.zip for the full task,
     # the stage deliverable for a split run) does not exist then, phase 2
@@ -793,12 +829,13 @@ async def solve(session):
         store.log_failure(run_id, "skeleton-checkpoint",
                           f"no {SKELETON_TARGET} at checkpoint")
       work.append({"role": "user",
-                   "content": skeleton_order(SKELETON_TARGET)})
+                   "content": skeleton_order(SKELETON_TARGET,
+                                             block_reads=SKELETON_BLOCK_READS)})
     summary = (
         await agent(session, work, TOOLS, until(CHECK_SHARE), final=True,
                     store=store, run_id=run_id, role="worker",
                     written=written, write_state=write_state,
-                    block_reads=not zip_exists,
+                    block_reads=(not zip_exists) and SKELETON_BLOCK_READS,
                     input_paths=input_paths) or summary
     )
     verdict = ""
