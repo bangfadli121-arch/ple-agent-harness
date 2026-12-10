@@ -1,0 +1,110 @@
+[
+  {
+    "zone_id": "Z11",
+    "deck_code": "D22-36/4-2",
+    "G_prime_used_kip_per_in": 17.8,
+    "capacity_asd_plf": 417.0,
+    "zone_max_shear_plf": 118.4,
+    "area_sf": 3600,
+    "cost_usd": 10980.0
+  },
+  {
+    "zone_id": "Z12",
+    "deck_code": "D22-36/4-2",
+    "G_prime_used_kip_per_in": 17.8,
+    "capacity_asd_plf": 417.0,
+    "zone_max_shear_plf": 128.0,
+    "area_sf": 3600,
+    "cost_usd": 10980.0
+  },
+  {
+    "zone_id": "Z13",
+    "deck_code": "D22-36/4-2",
+    "G_prime_used_kip_per_in": 17.8,
+    "capacity_asd_plf": 417.0,
+    "zone_max_shear_plf": 110.5,
+    "area_sf": 3600,
+    "cost_usd": 10980.0
+  },
+  {
+    "zone_id": "Z21",
+    "deck_code": "D22-36/4-2",
+    "G_prime_used_kip_per_in": 17.8,
+    "capacity_asd_plf": 417.0,
+    "zone_max_shear_plf": 109.0,
+    "area_sf": 3600,
+    "cost_usd": 10980.0
+  },
+  {
+    "zone_id": "Z22",
+    "deck_code": "D22-36/4-2",
+    "G_prime_used_kip_per_in": 20.47,
+    "capacity_asd_plf": 417.0,
+    "zone_max_shear_plf": 41.4,
+    "area_sf": 3200,
+    "cost_usd": 9760.0
+  },
+  {
+    "zone_id": "Z23",
+    "deck_code": "D22-36/4-2",
+    "G_prime_used_kip_per_in": 17.8,
+    "capacity_asd_plf": 417.0,
+    "zone_max_shear_plf": 34.4,
+    "area_sf": 3200,
+    "cost_usd": 9760.0
+  },
+  {
+    "zone_id": "Z31",
+    "deck_code": "D22-36/4-2",
+    "G_prime_used_kip_per_in": 17.8,
+    "capacity_asd_plf": 417.0,
+    "zone_max_shear_plf": 136.3,
+    "area_sf": 3600,
+    "cost_usd": 10980.0
+  },
+  {
+    "zone_id": "Z32",
+    "deck_code": "D22-36/4-2",
+    "G_prime_used_kip_per_in": 17.8,
+    "capacity_asd_plf": 417.0,
+    "zone_max_shear_plf": 115.6,
+    "area_sf": 3400,
+    "cost_usd": 10370.0
+  },
+  {
+    "zone_id": "Z33",
+    "deck_code": "D22-36/4-2",
+    "G_prime_used_kip_per_in": 17.8,
+    "capacity_asd_plf": 417.0,
+    "zone_max_shear_plf": 122.9,
+    "area_sf": 3400,
+    "cost_usd": 10370.0
+  },
+  {
+    "zone_id": "Z41",
+    "deck_code": "D22-36/4-2",
+    "G_prime_used_kip_per_in": 17.8,
+    "capacity_asd_plf": 417.0,
+    "zone_max_shear_plf": 135.7,
+    "area_sf": 3600,
+    "cost_usd": 10980.0
+  },
+  {
+    "zone_id": "Z42",
+    "deck_code": "D22-36/4-2",
+    "G_prime_used_kip_per_in": 17.8,
+    "capacity_asd_plf": 417.0,
+    "zone_max_shear_plf": 118.6,
+    "area_sf": 3600,
+    "cost_usd": 10980.0
+  },
+  {
+    "zone_id": "Z43",
+    "deck_code": "D22-36/4-2",
+    "G_prime_used_kip_per_in": 17.8,
+    "capacity_asd_plf": 417.0,
+    "zone_max_shear_plf": 127.2,
+    "area_sf": 1200,
+    "cost_usd": 3660.0
+  }
+]
