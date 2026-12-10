@@ -16,6 +16,7 @@ Usage:
 """
 
 import argparse
+import io
 import json
 import os
 import re
@@ -90,8 +91,11 @@ def check_register(zipf, corpus):
     local proxy; noted as a limitation.)
     """
     import openpyxl
-    with zipf.open("constraint_register.xlsx") as f:
-        wb = openpyxl.load_workbook(f, data_only=True, read_only=True)
+    # FIX (bug 1): ZipExtFile is not seekable — openpyxl needs a seekable
+    # stream, so read the member into a BytesIO first.
+    wb = openpyxl.load_workbook(
+        io.BytesIO(zipf.read("constraint_register.xlsx")),
+        data_only=True, read_only=True)
     if "Register" not in wb.sheetnames:
         return False, "no Register sheet", 0, 0
     ws = wb["Register"]
@@ -105,6 +109,10 @@ def check_register(zipf, corpus):
     claimed = min(len(data), 150)
     wrong = 0
     wrong_examples = []
+    # FIX (bug 3): corpus keys are raw filenames (case-sensitive) but the
+    # register's document names are norm()'d (lowercased) before lookup,
+    # so every row looked like "doc not in corpus". Normalise both sides.
+    corpus = {norm(k): v for k, v in corpus.items()}
     for r in data[:150]:
         doc, clause = norm(r[0]), norm(r[1])
         bad = None
@@ -164,8 +172,11 @@ def main():
     with zipfile.ZipFile(zpath) as z:
         # lateral_schedule.xlsx structure
         try:
-            with z.open("lateral_schedule.xlsx") as f:
-                wb = openpyxl.load_workbook(f, data_only=True, read_only=True)
+            # FIX (bug 1): ZipExtFile is not seekable — openpyxl needs a
+            # seekable stream, so read the member into a BytesIO first.
+            wb = openpyxl.load_workbook(
+                io.BytesIO(z.read("lateral_schedule.xlsx")),
+                data_only=True, read_only=True)
             bad_sheets = []
             row_counts = {}
             for sheet, cols in SCHEDULE_SHEETS.items():
@@ -175,7 +186,10 @@ def main():
                 ws = wb[sheet]
                 rows = list(ws.iter_rows(values_only=True))
                 header = [norm(c) for c in rows[0]] if rows else []
-                if header != cols:
+                # FIX (bug 4): the header is norm()'d (lowercased) but the
+                # expected columns were compared raw, so any column with
+                # an uppercase letter (e.g. G_prime_...) never matched.
+                if header != [norm(c) for c in cols]:
                     bad_sheets.append(f"{sheet} (header {header})")
                 row_counts[sheet] = max(0, len(rows) - 1)
             add("lateral_schedule.xlsx: 9 sheets + columns", 3, not bad_sheets,
@@ -202,11 +216,12 @@ def main():
             add("schedule sheets have >=1 data row", 1, False, "skipped")
         # diaphragm_plan.dxf
         try:
-            with z.open("diaphragm_plan.dxf") as f:
-                doc = ezdxf.readfile(f) if hasattr(ezdxf, "readfile") else None
-            import io
-            data = z.read("diaphragm_plan.dxf")
-            doc = ezdxf.read(io.BytesIO(data))
+            # FIX (bug 2): ezdxf.readfile() on a ZipExtFile fails (not a
+            # path, not seekable) and the BytesIO fallback used ezdxf.read
+            # on raw bytes — ezdxf.read needs a TEXT stream. Read the
+            # member into a BytesIO wrapped in a TextIOWrapper.
+            doc = ezdxf.read(
+                io.TextIOWrapper(io.BytesIO(z.read("diaphragm_plan.dxf"))))
             n_ent = len(list(doc.modelspace()))
             add("diaphragm_plan.dxf parses", 2, n_ent > 0, f"{n_ent} entities")
         except Exception as exc:
