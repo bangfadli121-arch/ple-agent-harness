@@ -1,0 +1,31 @@
+{
+  "items": [
+    {
+      "item": "deck",
+      "quantity": 39600,
+      "unit_cost_usd": 3.05,
+      "total_usd": 120780.0
+    },
+    {
+      "item": "chords_collectors",
+      "quantity": 1300.0,
+      "unit_cost_usd": null,
+      "total_usd": 14190.16
+    },
+    {
+      "item": "embeds_E1",
+      "quantity": 137,
+      "unit_cost_usd": 185,
+      "total_usd": 25345
+    },
+    {
+      "item": "tiedowns_T1",
+      "quantity": 15,
+      "unit_cost_usd": 2450,
+      "total_usd": 36750
+    }
+  ],
+  "grand_total_usd": 197065.16,
+  "cap_usd": 310000,
+  "under_cap": true
+}
