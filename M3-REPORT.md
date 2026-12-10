@@ -259,6 +259,18 @@ that burned most of the context in M2.5.
   validated, 2 routes).
 - **Run #6 (id 48478410812, dispatched 10 Des 12:17 WIB): IN PROGRESS**
   at time of writing — watcher subagent polling, report pending.
+- **Run #6 update (10 Des 12:17–12:30 WIB): SUCCESS — kit check LOLOS
+  PENUH (job `kit-check` success, 0 step gagal).** `submission.yaml`
+  PASS; `files` WARN only (ple-kit/ uncommitted — expected); `build`
+  PASS (bundle 118 MiB, 28 s); `model` PASS (Gemini 3.8 Flash jawab
+  2,3 dtk lewat egress proxy — fix route bare `gemini-3.8-flash`
+  bekerja, error 400 run #5 hilang); `listen` PASS; `smoke` PASS
+  (hello.txt, 230 dtk, 27 request); `mcp` PASS (mcp.txt, 372 dtk, 41
+  request); `artifacts` WARN — belum ada `artifacts/` ("run `uv run
+  python eval/run.py <entry>`, which writes artifacts/ into the entry,
+  then commit it"). Go/No-Go #3 (kit check Actions, 26 Des) TERPENUHI
+  lebih awal. Sisa blocker submit: (1) artifacts resmi via `eval/run.py`
+  + commit; (2) writeup M4 (Kaggle Writeup + repo + commit SHA).
 - **Next:** record run #4's result here. Go/No-Go #3 is 26 Des, but the
   workflow should be green earlier.
 
