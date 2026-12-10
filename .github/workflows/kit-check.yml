@@ -43,6 +43,13 @@ jobs:
     steps:
       - name: Check out this entry
         uses: actions/checkout@v4
+        with:
+          # Full history: the kit's `files` check does a partial clone
+          # (--filter=blob:none) FROM this checkout, and that hangs forever
+          # (>300 s timeout) when the source is a shallow clone (the
+          # checkout default, fetch-depth 1). Repo is ~3 MB / 136 commits,
+          # so a full clone costs nothing.
+          fetch-depth: 0
 
       - name: Check out the PLE kit
         uses: actions/checkout@v4
