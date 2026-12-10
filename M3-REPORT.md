@@ -282,12 +282,23 @@ that burned most of the context in M2.5.
   (commit `4b7707bb`):** tiga fix yang sama seperti kit-check —
   `fetch-depth: 0`, venv proxy di `$HOME/.proxy-venv`, grep
   `gemini-3.8-flash`.
-- **Eval subset run #1 (id 48482316120, dispatched 10 Des 12:48 WIB):
-  IN PROGRESS** at time of writing — watcher subagent polling tiap
-  ~15 mnt (run panjang, job cap 6 jam). Default: 3 task checks
-  (wind/seismic-diaphragm-shear, mv-conveyance-study), trials 1.
-  Workflow ini TIDAK push sendiri; artifacts/ yang dihasilkan harus
-  di-commit maintainer terpisah.
+- **Eval subset run #1 (id 48482316120, 12:48–13:04 WIB): FAILURE —
+  proxy boot, bukan eval.** Hanya step "Start the model proxy" yang
+  gagal (`UnsafeMasterKeyError` — LiteLLM ≥1.112 menolak boot tanpa
+  master key); step "Run the dev subset" ke-skip, 0 dari 3 task jalan,
+  `artifacts/` tidak ter-generate. Akar: env
+  `LITELLM_DANGEROUSLY_PERMIT_WEAK_OR_UNSET_MASTER_KEY: "true"` sudah
+  ada di kit-check.yml (9 Des) tapi **tidak pernah di-port ke
+  eval-subset.yml**. Kabar baik: gate "Fail fast without the HF dataset
+  token" LOLOS — HF_TOKEN ter-set. Catatan jujur: gate itu cuma cek
+  secret tidak kosong; bukti token fine-grained `ple-kaggle-5` bisa
+  baca dataset gated baru terlihat saat eval benar-benar download
+  dataset. Artifact `eval-subset-run` run #1 cuma log + folder runs
+  kosong — tidak ada yang bisa di-commit.
+- **Fix + re-dispatch 10 Des 13:05 WIB (commit `53350a2a`):** env
+  master-key ditambahkan ke step proxy eval-subset.yml, di-push, lalu
+  **eval run #2 (id 48484575913) dispatched** — watcher subagent
+  polling tiap ~15 mnt (run panjang, job cap 6 jam).
 - **Next:** record run #4's result here. Go/No-Go #3 is 26 Des, but the
   workflow should be green earlier.
 
