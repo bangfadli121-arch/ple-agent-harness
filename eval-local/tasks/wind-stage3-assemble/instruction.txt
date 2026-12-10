@@ -36,3 +36,15 @@ Write a first COMPLETE version of `output/submission.zip` within your first ~30 
 - The zip must contain EXACTLY the five files above, no more, no fewer, at the zip root.
 - When you are done, reply without calling a tool: a short summary of each deliverable, where it is, and the key results. End your summary with one line per deliverable:
   DELIVERABLE <path> | <key numbers with units, comma-separated> | <formula or script that produced them>
+
+## PATCH (stage-3 run rules — lessons from stages 1/2, which succeeded with these)
+
+- WRITE-FIRST: write each build script in chunks of AT MOST 50 lines per write_file call, appending. Assemble a FIRST COMPLETE output/submission.zip within your first ~30 steps (even if rough), then iterate. Do not spend your budget re-reading documents — the JSONs above are your source of truth.
+- Do NOT recompute any engineering number. Every number in the deliverables comes from the JSONs in this workdir. If a JSON value looks wrong, note it in your summary; do not silently replace it.
+- Known resolved conflicts (already reflected in the JSONs — restate them in design_basis.md, do not re-litigate):
+  * Zone areas/labels: use brief §5 (12 zones, net 39,600 sf). The zone JSON from stage 1 mislabels zones; ignore any entry claiming Z43 = 43,200 sf.
+  * Chord/collector lengths: use parsed_data.json (6 chords + 6 collectors forming an L-perimeter); brief §6 lengths are stale.
+  * Opening S14 (8x12 ft): from brief §4; it is absent from panel_data.json.
+  * Z23/Z32 net areas: brief §5 lists them swapped vs the 60x60 ft grid geometry (geometric: Z23 3200 sf, Z32 3400 sf; total still 39,600 sf). deck_zones.json uses the geometric areas.
+- Convergence honesty: convergence.json reports L2->L3 W01 W-line = 6.74%, which EXCEEDS the brief §9.7 acceptance of <=5%. Report this number EXACTLY as it is in the Convergence sheet and in calculations.pdf — do not round it down, do not hide it, do not re-derive it. The Y-direction reactions converge at 0.5-1.2%; only the small-difference X-direction transfer converges slowly (L3->L4 probe: 6.5%). State the fact and its cause plainly.
+- SKELETON_TARGET is output/submission.zip (the zip is the graded file). SKELETON_BLOCK_READS=0.
