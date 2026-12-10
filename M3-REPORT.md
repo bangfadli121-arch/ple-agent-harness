@@ -245,6 +245,20 @@ that burned most of the context in M2.5.
   `$HOME/.proxy-venv`, outside the workspace.
 - **Run #5 (id 48477359821, dispatched 10 Des 12:09 WIB): IN PROGRESS**
   at time of writing — watcher subagent polling, report pending.
+- **Run #5 update (10 Des 12:09–12:12 WIB): FAILED at "Run kit check",
+  stage `model`: "google-cloud/gemini-3.8-flash through the egress
+  proxy: HTTP 400: Invalid model name passed in model=gemini-3.8-flash".**
+  `submission.yaml` PASS, `build` PASS (bundle 118 MiB, 24 s), `files`
+  only WARN (ple-kit/ uncommitted — normal). Cause, verified from the
+  run log: the kit's egress proxy strips the `google-cloud/` prefix, so
+  LiteLLM receives bare `gemini-3.8-flash`; with no route for it, it
+  forwards the dotted name as-is to Coarena, which only knows
+  `gemini-3-8-flash`. NOT a key problem. Fix (10 Des ~12:17 WIB, pushed
+  commit `9fca41a6`): second route `gemini-3.8-flash` →
+  `openai/gemini-3-8-flash` in `proxy/litellm_config.yaml` (YAML
+  validated, 2 routes).
+- **Run #6 (id 48478410812, dispatched 10 Des 12:17 WIB): IN PROGRESS**
+  at time of writing — watcher subagent polling, report pending.
 - **Next:** record run #4's result here. Go/No-Go #3 is 26 Des, but the
   workflow should be green earlier.
 
