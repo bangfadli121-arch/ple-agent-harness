@@ -68,8 +68,12 @@ jobs:
 
       - name: Install LiteLLM (model proxy for local runs)
         run: |
-          python -m venv .proxy-venv
-          .proxy-venv/bin/pip install -q "litellm[proxy]"
+          # OUTSIDE the repo: kit check scans the whole entry folder for
+          # anything that looks like a key, and the litellm-gateway binary
+          # trips its secret scan (run #4 FAIL). $HOME is outside the
+          # workspace, so the venv never gets scanned.
+          python -m venv "$HOME/.proxy-venv"
+          "$HOME/.proxy-venv/bin/pip" install -q "litellm[proxy]"
 
       - name: Start the model proxy
         env:
@@ -83,7 +87,7 @@ jobs:
           # The proxy must be reachable from Docker containers, so bind it
           # on all interfaces; kit check reaches it via the runner's IP.
           sed -i 's#http://127.0.0.1:4000#http://0.0.0.0:4000#' /dev/null 2>/dev/null || true
-          setsid nohup .proxy-venv/bin/litellm --config proxy/litellm_config.yaml \
+          setsid nohup "$HOME/.proxy-venv/bin/litellm" --config proxy/litellm_config.yaml \
             --port 4000 --host 0.0.0.0 > /tmp/litellm.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -sf http://127.0.0.1:4000/v1/models -H "Authorization: Bearer local-dev" | grep -q gemini-3.8-flash; then
