@@ -56,6 +56,11 @@ jobs:
     steps:
       - name: Check out this entry
         uses: actions/checkout@v4
+        with:
+          # Full history: kit build does a partial clone (--filter=blob:none)
+          # FROM this checkout; that hangs forever on a shallow source
+          # (proven in kit-check runs #3–#4). Repo is ~3 MB, full clone is free.
+          fetch-depth: 0
 
       - name: Check out the PLE kit
         uses: actions/checkout@v4
@@ -85,17 +90,19 @@ jobs:
       - name: Install Harbor + LiteLLM
         run: |
           uv tool install harbor==0.20.0 --with websockets
-          python -m venv .proxy-venv
-          .proxy-venv/bin/pip install -q "litellm[proxy]"
+          # Venv OUTSIDE the repo (same lesson as kit-check run #4): the
+          # entry folder gets scanned/packaged, keep third-party binaries out.
+          python -m venv "$HOME/.proxy-venv"
+          "$HOME/.proxy-venv/bin/pip" install -q "litellm[proxy]"
 
       - name: Start the model proxy
         env:
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
         run: |
-          setsid nohup .proxy-venv/bin/litellm --config proxy/litellm_config.yaml \
+          setsid nohup "$HOME/.proxy-venv/bin/litellm" --config proxy/litellm_config.yaml \
             --port 4000 --host 0.0.0.0 > /tmp/litellm.log 2>&1 &
           for i in $(seq 1 60); do
-            if curl -sf http://127.0.0.1:4000/v1/models -H "Authorization: Bearer local-dev" | grep -q gemini-3-8-flash; then
+            if curl -sf http://127.0.0.1:4000/v1/models -H "Authorization: Bearer local-dev" | grep -q gemini-3.8-flash; then
               echo "proxy up"; exit 0
             fi
             sleep 5
