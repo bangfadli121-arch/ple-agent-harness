@@ -152,6 +152,19 @@ def main():
     order_zip = serve.skeleton_order("output/submission.zip")
     ok &= check("order names zip for full task",
                 "output/submission.zip" in order_zip, True)
+    # --- SKELETON_BLOCK_READS=0 (M3 retry): parse stage keeps reads open ---
+    order_open = serve.skeleton_order("scripts/parsed_data.json",
+                                      block_reads=False)
+    ok &= check("open order keeps reads open",
+                "stay OPEN" in order_open, True)
+    ok &= check("open order does not claim blocked",
+                "BLOCKED" not in order_open, True)
+    order_blocked = serve.skeleton_order("scripts/parsed_data.json",
+                                         block_reads=True)
+    ok &= check("blocked order still claims blocked",
+                "BLOCKED" in order_blocked, True)
+    ok &= check("default block_reads is on",
+                serve.SKELETON_BLOCK_READS, True)
 
     print("ALL PASS" if ok else "FAILURES PRESENT")
     return 0 if ok else 1
