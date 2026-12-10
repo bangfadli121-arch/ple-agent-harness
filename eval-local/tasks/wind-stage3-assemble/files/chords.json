@@ -1,0 +1,98 @@
+[
+  {
+    "chord_id": "C-E",
+    "section_code": "PL3x3/8",
+    "length_ft": 140.0,
+    "governing_tension_kips": 0.74,
+    "governing_compression_kips": -0.9,
+    "cost_usd": 1528.17
+  },
+  {
+    "chord_id": "C-E2",
+    "section_code": "PL3x3/8",
+    "length_ft": 40.0,
+    "governing_tension_kips": 0.59,
+    "governing_compression_kips": -0.82,
+    "cost_usd": 436.62
+  },
+  {
+    "chord_id": "C-N1",
+    "section_code": "PL3x3/8",
+    "length_ft": 180.0,
+    "governing_tension_kips": 0.86,
+    "governing_compression_kips": -1.13,
+    "cost_usd": 1964.79
+  },
+  {
+    "chord_id": "C-N2",
+    "section_code": "PL3x3/8",
+    "length_ft": 60.0,
+    "governing_tension_kips": 0.6,
+    "governing_compression_kips": -0.74,
+    "cost_usd": 654.93
+  },
+  {
+    "chord_id": "C-S",
+    "section_code": "PL3x3/8",
+    "length_ft": 240.0,
+    "governing_tension_kips": 0.81,
+    "governing_compression_kips": -0.79,
+    "cost_usd": 2619.72
+  },
+  {
+    "chord_id": "C-W",
+    "section_code": "PL3x3/8",
+    "length_ft": 180.0,
+    "governing_tension_kips": 0.69,
+    "governing_compression_kips": -0.92,
+    "cost_usd": 1964.79
+  },
+  {
+    "chord_id": "K-E2",
+    "section_code": "PL3x3/8",
+    "length_ft": 140.0,
+    "governing_tension_kips": 0.8,
+    "governing_compression_kips": -0.97,
+    "cost_usd": 1528.17
+  },
+  {
+    "chord_id": "K-N2",
+    "section_code": "PL3x3/8",
+    "length_ft": 180.0,
+    "governing_tension_kips": 0.64,
+    "governing_compression_kips": -0.56,
+    "cost_usd": 1964.79
+  },
+  {
+    "chord_id": "O-E",
+    "section_code": "PL3x3/8",
+    "length_ft": 30.0,
+    "governing_tension_kips": 0.79,
+    "governing_compression_kips": -0.86,
+    "cost_usd": 327.47
+  },
+  {
+    "chord_id": "O-N",
+    "section_code": "PL3x3/8",
+    "length_ft": 40.0,
+    "governing_tension_kips": 0.7,
+    "governing_compression_kips": -0.47,
+    "cost_usd": 436.62
+  },
+  {
+    "chord_id": "O-S",
+    "section_code": "PL3x3/8",
+    "length_ft": 40.0,
+    "governing_tension_kips": 0.48,
+    "governing_compression_kips": -0.29,
+    "cost_usd": 436.62
+  },
+  {
+    "chord_id": "O-W",
+    "section_code": "PL3x3/8",
+    "length_ft": 30.0,
+    "governing_tension_kips": 0.81,
+    "governing_compression_kips": -0.82,
+    "cost_usd": 327.47
+  }
+]
