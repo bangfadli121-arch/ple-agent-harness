@@ -98,6 +98,7 @@ jobs:
       - name: Start the model proxy
         env:
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
+          LITELLM_DANGEROUSLY_PERMIT_WEAK_OR_UNSET_MASTER_KEY: "true"
         run: |
           setsid nohup "$HOME/.proxy-venv/bin/litellm" --config proxy/litellm_config.yaml \
             --port 4000 --host 0.0.0.0 > /tmp/litellm.log 2>&1 &
