@@ -29,6 +29,19 @@ model_list:
       # LiteLLM passes usage through unchanged.
       extra_body:
         reasoning_effort: high
+  # Bare name route (added 10 Des 2026, kit check run #5): the kit's egress
+  # proxy strips the `google-cloud/` provider prefix before the request
+  # reaches LiteLLM, so LiteLLM sees bare `gemini-3.8-flash` — with no
+  # route for it, it forwarded the dotted name as-is to Coarena, which
+  # only knows `gemini-3-8-flash` (HTTP 400 "Invalid model name").
+  # Same target as the prefixed route.
+  - model_name: gemini-3.8-flash
+    litellm_params:
+      model: openai/gemini-3-8-flash
+      api_base: https://coarena.ai/api/v1
+      api_key: os.environ/COARENA_API_KEY
+      extra_body:
+        reasoning_effort: high
 
 general_settings:
   # No master_key on purpose: the kit's secret scan refuses files that look
