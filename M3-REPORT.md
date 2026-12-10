@@ -271,6 +271,23 @@ that burned most of the context in M2.5.
   then commit it"). Go/No-Go #3 (kit check Actions, 26 Des) TERPENUHI
   lebih awal. Sisa blocker submit: (1) artifacts resmi via `eval/run.py`
   + commit; (2) writeup M4 (Kaggle Writeup + repo + commit SHA).
+- **Secret HF_TOKEN SET 10 Des 12:47 WIB by fadli (from phone):**
+  token HF lama `ple-kaggle-4` tidak bisa di-copy (HF hanya menampilkan
+  token lengkap sekali saat dibuat); fadli membuat token baru
+  `ple-kaggle-5` (fine-grained, preset Read-Only) dan mengisi secret
+  `HF_TOKEN` dengan itu. Token lama tidak disentuh (konektor wowo tetap
+  pakai `ple-kaggle-4`). Nilai token baru tidak pernah ditampilkan ke
+  wowo dan tidak dicatat di sini.
+- **Eval-subset workflow diperbaiki + di-push 10 Des ~12:34 WIB
+  (commit `4b7707bb`):** tiga fix yang sama seperti kit-check —
+  `fetch-depth: 0`, venv proxy di `$HOME/.proxy-venv`, grep
+  `gemini-3.8-flash`.
+- **Eval subset run #1 (id 48482316120, dispatched 10 Des 12:48 WIB):
+  IN PROGRESS** at time of writing — watcher subagent polling tiap
+  ~15 mnt (run panjang, job cap 6 jam). Default: 3 task checks
+  (wind/seismic-diaphragm-shear, mv-conveyance-study), trials 1.
+  Workflow ini TIDAK push sendiri; artifacts/ yang dihasilkan harus
+  di-commit maintainer terpisah.
 - **Next:** record run #4's result here. Go/No-Go #3 is 26 Des, but the
   workflow should be green earlier.
 
