@@ -206,9 +206,35 @@ that burned most of the context in M2.5.
      `LITELLM_DANGEROUSLY_PERMIT_WEAK_OR_UNSET_MASTER_KEY: "true"` in
      the "Start the model proxy" step env. The run would have failed
      at the same step even with the secret set.
-- **Next:** after the secret is set, re-dispatch kit-check (dispatch
-  ulang / Re-run in Actions) and record the result. Go/No-Go #3 is
-  26 Des, but the workflow should be green earlier.
+- **Secret SET 10 Des 11:39 WIB by fadli (from phone):** repo secret
+  `COARENA_API_KEY` created with a NEW Coarena key he generated himself
+  (old key 'wowo' `coa_092e…` could not be copied from the Coarena Keys
+  page; new key `coa_41f8…`, Active until 10 Mar 2027). The key value was
+  never shown to wowo and is not recorded anywhere here.
+- **Run #2 (id 48473712123, 10 Des 11:40–11:46 WIB): FAILED at "Start
+  the model proxy".** NOT the secret (read, shown `***`; proxy answered
+  ~50× `GET /v1/models 200`). Cause: the readiness check greps for
+  `gemini-3-8-flash`, but LiteLLM returns the declared model name
+  `google-cloud/gemini-3.8-flash` — never matches, 60×5 s loop exhausts,
+  step reports "proxy did not come up". Fix (10 Des ~11:51 WIB, pushed
+  commit `f6ea713c`): grep `gemini-3.8-flash`.
+- **Run #3 (id 48475211982, 10 Des 11:52–11:58 WIB): FAILED at "Run kit
+  check", check `files`: "could not copy the repository's git history
+  for the build (git clone took longer than 300 s)".** Proxy step PASSED
+  (grep fix works). Root cause PROVEN by local reproduction: the
+  workflow's `actions/checkout@v4` uses the default shallow clone
+  (fetch-depth 1); the kit's `files` check (`kit/build.py`) runs a
+  partial clone `--filter=blob:none` FROM that shallow checkout, and
+  that hangs forever (warning flood "filtering not recognized by server",
+  killed at 60 s locally) — while the same clone from a full-history
+  source finishes in ~7 s with zero warnings. Repo is only ~3 MB /
+  136 commits; size is NOT the cause. Fix (10 Des ~12:02 WIB, pushed
+  commit `325f0c93`): `fetch-depth: 0` on the "Check out this entry"
+  step.
+- **Run #4 (id 48476509363, dispatched 10 Des 12:02 WIB): IN PROGRESS**
+  at time of writing — watcher subagent polling, report pending.
+- **Next:** record run #4's result here. Go/No-Go #3 is 26 Des, but the
+  workflow should be green earlier.
 
 ## 5. Next steps
 
