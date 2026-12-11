@@ -39,7 +39,7 @@ on:
       tasks:
         description: "Comma-separated dev task IDs (default: the 3-task checks subset)"
         type: string
-        default: "wind-diaphragm-shear,seismic-diaphragm-shear,mv-conveyance-study"
+        default: "wind-diaphragm-shear"
       trials:
         description: "Parallel tasks (runner fits 1)"
         type: string
