@@ -44,7 +44,7 @@ on:
       tasks:
         description: "Comma-separated dev task IDs (default: the 3-task checks subset)"
         type: string
-        default: "wind-diaphragm-shear,seismic-diaphragm-shear,mv-conveyance-study"
+        default: "wind-diaphragm-shear"
       trials:
         description: "Parallel tasks (runner fits 1)"
         type: string
@@ -57,7 +57,14 @@ on:
 jobs:
   eval-subset:
     runs-on: ubuntu-latest
-    timeout-minutes: 360  # 6h job cap; tasks themselves cap at 6h each
+    # [PLE wind-retry 11 Des 2026] explicit trial budget: the kit hardcodes
+    # 6 h per trial (kit/spec.py AGENT_TIMEOUT_SEC) with no CLI override,
+    # so the job cap is the only explicit bound. Setup is ~5 min, leaving
+    # ~90 min for the trial; the kit checkpoints result.json every 30 s,
+    # so a timeout kill still leaves a status-bearing result.json.
+    # Backstop only — B1/B2/B5 should wrap the trial up on their own well
+    # before this.
+    timeout-minutes: 100
     steps:
       - name: Check out this entry
         uses: actions/checkout@v4
@@ -150,4 +157,3 @@ jobs:
             ple-kit/runs/
             /tmp/litellm.log
           if-no-files-found: warn
-
