@@ -1,11 +1,14 @@
-# LiteLLM proxy config — GitHub Actions eval ONLY (CrowLLM route)
+# LiteLLM proxy config — GitHub Actions eval ONLY (HowToFix GLM route)
 #
 # Used by `.github/workflows/eval-subset.yml` ("Start the model proxy").
-# Routes the declared model name google-cloud/gemini-3.8-flash to the FREE
-# CrowLLM endpoint, which serves nemotron-3-ultra-550b-a55b:free. The
-# Coarena $5/day free tier cannot fit one wind-only eval (1.06M input
-# tokens, proven 10–11 Dec 2026); CrowLLM handled ~11.2M input tokens
-# across the 4 local M3 runs on 10 Dec 2026 with zero quota errors.
+# Routes the declared model name google-cloud/gemini-3.8-flash to the
+# HowToFix gateway, which serves glm-5.3-flash. Switched from the free
+# CrowLLM nemotron route on fadli's explicit order 11 Des 2026 20:11 WIB
+# ("HowToFix GLM (~$0,98)") after two CrowLLM wind runs scored 0,000:
+# the free nemotron lane is shared/concurrency-limited (47% 429 even at
+# rpm 8), throughput ~2 successes/min — too slow for a 147-call trial
+# in 90 min. Cost ~$0,98 per wind-only run from the $70 prepaid
+# HowToFix Standard credit (no new top-up).
 #
 # The competition docs say explicitly: "Any other LiteLLM or
 # OpenAI-compatible proxy that serves those names works too." The Stage 2
@@ -14,29 +17,27 @@
 # path (the harness itself only reads OPENAI_BASE_URL / OPENAI_API_KEY,
 # which the evaluator sets).
 #
-# Keys: never commit a real key here. CROWLLM_API_KEY comes from the
-# environment (Actions repo secret CROWLLM_API_KEY). No other model is
-# routed. Do NOT point this config at HowToFix or any paid endpoint
-# without an explicit order from fadli.
-#
-# No `extra_body.reasoning_effort` here on purpose: the local nemotron
-# route (proxy/litellm_config_low.yaml) does not set it either — the
-# effort comes from the caller's `reasoning_effort` param (serve.py
-# REASONING_EFFORT env, medium for the M3 runs).
+# Keys: never commit a real key here. HOWTOFIX_API_KEY comes from the
+# environment (Actions repo secret HOWTOFIX_API_KEY — fadli adds it from
+# the HowToFix console; NOTE 11 Des 2026: the stored key 'wowo' was
+# rejected with HTTP 401 by api.howtofix.id, so it may need rotation
+# before the secret is set). No other model is routed.
 #
 # `litellm_config.yaml` (Coarena) is left untouched so kit-check keeps
-# working on its existing route.
+# working on its existing route. The CrowLLM route this file used to hold
+# is preserved in git history (Fix A commit a3943105a639 and earlier).
+#
+# rpm/num_retries keep Fix A from the CrowLLM retry (11 Des 2026):
+# rpm 8 + num_retries 0 on both routes — one logical call costs exactly
+# one upstream attempt. (HowToFix rate limits are unpublished; 8/min is
+# a conservative cap well below the harness's needs.)
 
 model_list:
   - model_name: google-cloud/gemini-3.8-flash
     litellm_params:
-      model: openai/nemotron-3-ultra-550b-a55b:free
-      api_base: https://crowllm.com/v1
-      api_key: os.environ/CROWLLM_API_KEY
-      # [PLE wind-retry 11 Des 2026] CrowLLM free cap is 10 req/min
-      # (proven by 913x429 in run 48698669135); stay at 80% of it and
-      # never retry inside LiteLLM — one logical call costs exactly one
-      # upstream attempt (was 3x: num_retries default 2).
+      model: openai/glm-5.3-flash
+      api_base: https://api.howtofix.id/v1
+      api_key: os.environ/HOWTOFIX_API_KEY
       rpm: 8
       num_retries: 0
   # Bare name route: the kit's egress proxy strips the `google-cloud/`
@@ -45,9 +46,9 @@ model_list:
   # as the prefixed route.
   - model_name: gemini-3.8-flash
     litellm_params:
-      model: openai/nemotron-3-ultra-550b-a55b:free
-      api_base: https://crowllm.com/v1
-      api_key: os.environ/CROWLLM_API_KEY
+      model: openai/glm-5.3-flash
+      api_base: https://api.howtofix.id/v1
+      api_key: os.environ/HOWTOFIX_API_KEY
       rpm: 8
       num_retries: 0
 
