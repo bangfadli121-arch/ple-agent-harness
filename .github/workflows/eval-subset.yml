@@ -16,7 +16,12 @@
 # Secrets required:
 #   HF_TOKEN        — Hugging Face read token with access to the gated
 #                     dataset google/physical-engineerings-last-exam.
-#   COARENA_API_KEY — Coarena key (free tier) for the LiteLLM proxy.
+#   CROWLLM_API_KEY — CrowLLM key 'wowo' (free tier) for the LiteLLM
+#                     proxy (proxy/litellm_config_actions.yaml). The
+#                     Coarena free tier cannot fit one wind-only eval
+#                     (1.06M input tokens vs $5/day, proven 10–11 Dec
+#                     2026). kit-check.yml still uses COARENA_API_KEY
+#                     with proxy/litellm_config.yaml — do not touch it.
 #   JUDGE_*         — judge endpoint for rubric tasks. The subset below is
 #                     `checks`-only, so no judge is needed; leave unset.
 #                     (If a rubric task is added later, set JUDGE_BASE_URL
@@ -79,6 +84,16 @@ jobs:
           fi
           echo "HF_TOKEN is set (value not printed)."
 
+      - name: Fail fast without the CrowLLM key
+        env:
+          CROWLLM_API_KEY: ${{ secrets.CROWLLM_API_KEY }}
+        run: |
+          if [ -z "$CROWLLM_API_KEY" ]; then
+            echo "::error::CROWLLM_API_KEY secret is not set. The eval proxy (proxy/litellm_config_actions.yaml) routes through CrowLLM's free tier. Store the CrowLLM key 'wowo' as the CROWLLM_API_KEY repo secret first. Stopping here on purpose."
+            exit 1
+          fi
+          echo "CROWLLM_API_KEY is set (value not printed)."
+
       - name: Install uv
         uses: astral-sh/setup-uv@v3
 
@@ -97,10 +112,10 @@ jobs:
 
       - name: Start the model proxy
         env:
-          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
+          CROWLLM_API_KEY: ${{ secrets.CROWLLM_API_KEY }}
           LITELLM_DANGEROUSLY_PERMIT_WEAK_OR_UNSET_MASTER_KEY: "true"
         run: |
-          setsid nohup "$HOME/.proxy-venv/bin/litellm" --config proxy/litellm_config.yaml \
+          setsid nohup "$HOME/.proxy-venv/bin/litellm" --config proxy/litellm_config_actions.yaml \
             --port 4000 --host 0.0.0.0 > /tmp/litellm.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -sf http://127.0.0.1:4000/v1/models -H "Authorization: Bearer local-dev" | grep -q gemini-3.8-flash; then
