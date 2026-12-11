@@ -48,6 +48,7 @@ not to modify any files.
 """
 
 import asyncio
+import base64
 import json
 import os
 import re
@@ -131,6 +132,26 @@ MIN_STEP_SEC = 120
 MAX_FIX_ROUNDS = 2
 # [PLE] one extra fix round driven by the automatic domain checks
 MAX_DOMAIN_FIX_ROUNDS = 1
+# [PLE wind-retry 11 Des 2026] call budget + empty-call circuit breaker.
+# One healthy wind trial finishes in ~147 model calls across all roles
+# (M2.5); a run that needs far more has proven non-convergent (run
+# 48698669135: 1.517 successful calls, 0 trials). The budget forces a
+# wrap-up instead of burning the whole job, and never raises.
+MAX_WORKER_CALLS = 250
+# Worker phase 1 ends early once this many calls pass without the
+# checkpoint target — the skeleton checkpoint then fires on call count,
+# not only at 60% of the time budget.
+SKELETON_CALL_TRIGGER = 100
+# Consecutive turns whose tool calls are ALL empty/malformed before the
+# phase is ended and forced to answer in text.
+MAX_EMPTY_CALLS = 3
+# Tool-result prefixes that mark an empty/malformed call (see run_tool).
+EMPTY_CALL_PREFIXES = (
+    "error: the arguments are not a JSON object",
+    "error: the bash call arrived with no command",
+    "write FAILED (empty call)",
+    "error: write_file needs a path string",
+)
 # [PLE] compress the conversation once it passes this many characters
 CONTEXT_BUDGET_CHARS = int(os.environ.get("CONTEXT_BUDGET_CHARS", "120000"))
 # [PLE] server-side write chunking (M2.5): at long context the model cannot
@@ -253,7 +274,11 @@ CHECKED_RE = re.compile(r"^CHECKED\s+(\S+)\s*$", re.M)
 # calls are non-streaming, a max-effort response can take over 15 minutes
 # before any bytes arrive, so the timeout matches the egress proxy's 30-minute
 # idle limit.
-client = openai.AsyncOpenAI(max_retries=5, timeout=1800)
+# [PLE wind-retry 11 Des 2026] max_retries 5 -> 2: recover() already backs
+# off 5/15/30/60/120 s, and with LiteLLM num_retries now 0 the worst case
+# per logical call drops from 15 upstream attempts (5 SDK x 3 LiteLLM)
+# to 2.
+client = openai.AsyncOpenAI(max_retries=2, timeout=1800)
 
 PLANNER = prompts.PLANNER
 WORKER = prompts.WORKER
@@ -510,7 +535,7 @@ def conversation(system, session, prompt):
 
 async def agent(session, messages, tools, until, final=False, store=None,
                 run_id=None, role="agent", written=None, write_state=None,
-                block_reads=False, input_paths=None):
+                block_reads=False, input_paths=None, max_calls=None):
   """Runs the tool-calling loop on `messages` until the model answers.
 
   [PLE] Long conversations are compressed via `harness.context.compress`
@@ -518,12 +543,21 @@ async def agent(session, messages, tools, until, final=False, store=None,
   store when `store` is given.
   [PLE M3] `block_reads` + `input_paths` enforce the skeleton checkpoint
   (see run_tool).
+  [PLE wind-retry 11 Des 2026] `max_calls` is a per-phase model-call
+  budget: once spent, the phase is forced to wrap up (WRAP_UP message +
+  text-only call) instead of looping forever — it never raises. Call
+  counts accumulate per role on `session.agent_call_counts` so solve()
+  can size the next phase from the calls already spent. A turn whose
+  tool calls are ALL empty/malformed (see EMPTY_CALL_PREFIXES) counts
+  toward the empty-call circuit breaker; MAX_EMPTY_CALLS in a row also
+  forces wrap-up.
   """
   # head: the start of an answer cut off at the output limit
   nudges, head, waits = 0, "", iter(RETRY_WAITS)
+  calls, empty_streak, budget_done = 0, 0, False
   while True:
     left = session.time_left()  # None when the task has no time limit
-    wrap_up = left is not None and left < until
+    wrap_up = budget_done or (left is not None and left < until)
     if wrap_up and messages[-1:] != [WRAP_UP]:  # asked once, also on a retry
       messages.append(dict(WRAP_UP))
     # A call still running when the wrap-up starts is stopped. The wrap-up call
@@ -564,6 +598,24 @@ async def agent(session, messages, tools, until, final=False, store=None,
         continue
       raise
     waits = iter(RETRY_WAITS)
+    calls += 1
+    counts = getattr(session, "agent_call_counts", None)
+    if counts is None:
+      counts = session.agent_call_counts = {}
+    counts[role] = counts.get(role, 0) + 1
+    if max_calls is not None and calls >= max_calls and not budget_done:
+      budget_done = True
+      await session.log(
+          f"call budget exhausted ({role}: {calls}/{max_calls} calls);"
+          " forcing wrap-up"
+      )
+      if store is not None and run_id is not None:
+        store.log_failure(run_id, "call-budget-exhausted",
+                          f"{role}: {calls}/{max_calls} calls")
+      hits = getattr(session, "call_budget_hits", None)
+      if hits is None:
+        hits = session.call_budget_hits = {}
+      hits[role] = hits.get(role, 0) + 1
     if reply.usage:
       details = getattr(reply.usage, "prompt_tokens_details", None)
       await session.usage(
@@ -610,6 +662,7 @@ async def agent(session, messages, tools, until, final=False, store=None,
       continue
     nudges, head = 0, ""
     messages.append(turn)
+    results = []
     for call in turn["tool_calls"]:
       await session.log(
           f"{call['function']['name']} {call['function']['arguments'][:200]}"
@@ -618,9 +671,40 @@ async def agent(session, messages, tools, until, final=False, store=None,
                                write_state=write_state,
                                block_reads=block_reads,
                                input_paths=input_paths)
+      results.append(content)
       messages.append(
           {"role": "tool", "tool_call_id": call["id"], "content": content}
       )
+    if results and all(
+        any(r.startswith(p) for p in EMPTY_CALL_PREFIXES) for r in results
+    ):
+      # Every tool call this turn arrived empty/malformed (MAX_NUDGES
+      # does not cover these: run_tool answers them with an error string
+      # and the loop goes on forever). Three such turns in a row end the
+      # phase with a forced text wrap-up.
+      empty_streak += 1
+      counts = getattr(session, "empty_call_counts", None)
+      if counts is None:
+        counts = session.empty_call_counts = {}
+      counts[role] = counts.get(role, 0) + 1
+      if store is not None and run_id is not None:
+        store.log_failure(run_id, "empty-call",
+                          f"{role}: {empty_streak}x consecutive")
+      if empty_streak >= MAX_EMPTY_CALLS and not budget_done:
+        budget_done = True
+        await session.log(
+            f"empty-call circuit breaker ({role}: {empty_streak}x in a"
+            " row); forcing wrap-up"
+        )
+        if store is not None and run_id is not None:
+          store.log_failure(run_id, "empty-call-breaker",
+                            f"{role}: {empty_streak}x consecutive")
+        trips = getattr(session, "empty_breaker_trips", None)
+        if trips is None:
+          trips = session.empty_breaker_trips = {}
+        trips[role] = trips.get(role, 0) + 1
+    else:
+      empty_streak = 0
     if left is not None:
       messages[-1]["content"] += (
           f"\n[{int((session.time_left() - until) // 60)} minutes left for this"
@@ -661,11 +745,15 @@ def verdict_is_pass(verdict):
     verdict, so a real pass looks like "CHECKED ...\\nCHECKED ...\\nPASS" —
     a naive strip() misses it and the harness would send a passing run
     back for fixes.
+    [PLE wind-retry 11 Des 2026] an EMPTY verdict is NOT a pass: a
+    verifier that ran out of discipline and replied with nothing used to
+    slip through as PASS ("", "PASS") and skip every check. Empty now
+    counts as a gap (see solve()).
     """
     lines = [ln.strip() for ln in (verdict or "").splitlines()]
     lines = [ln for ln in lines if not ln.upper().startswith("CHECKED ")]
     rest = "\n".join(lines).strip("*_. \r\n\t").upper()
-    return rest in ("", "PASS")
+    return rest == "PASS"
 
 
 async def domain_check(session, paths, recomputes, store=None, run_id=None):
@@ -724,6 +812,77 @@ async def domain_check(session, paths, recomputes, store=None, run_id=None):
       if store is not None and run_id is not None:
         store.log_failure(run_id, "domain-check-fail", gap[:500])
     return gaps
+
+
+async def _export_trajectory_summary(session, store, run_id, verdict=""):
+  """[PLE wind-retry] Best-effort export of the trajectory store into the
+  task workdir, so the next failure can be diagnosed from the artifact.
+
+  The kit snapshots the task filesystem into
+  ple-kit/runs/.../tasks/<id>/environment/filesystem/ (proven by run
+  48698669135), while session.log lines do NOT land in trial.log — so a
+  workdir file is the durable channel. Failures here must never kill
+  the run.
+  """
+  try:
+    per_role, failures = [], []
+    if store is not None and run_id is not None:
+      rows = store.conn.execute(
+          "SELECT role, COUNT(*), COALESCE(SUM(tokens_in),0),"
+          " COALESCE(SUM(tokens_out),0), COALESCE(SUM(duration_ms),0)"
+          " FROM turns WHERE run_id=? GROUP BY role",
+          (run_id,),
+      ).fetchall()
+      per_role = [
+          {"role": r, "calls": c, "tokens_in": ti, "tokens_out": to,
+           "duration_ms": d}
+          for r, c, ti, to, d in rows
+      ]
+      failures = [
+          {"pattern": p, "count": c, "detail": det}
+          for p, c, det in store.conn.execute(
+              "SELECT pattern, COUNT(*), MAX(detail) FROM failures"
+              " WHERE run_id=? GROUP BY pattern",
+              (run_id,),
+          ).fetchall()
+      ]
+    summary = {
+        "run_id": run_id,
+        "task": str((session.task or {}).get("session") or ""),
+        "model": MODEL,
+        "calls_per_role": per_role,
+        "agent_call_counts": getattr(session, "agent_call_counts", {}),
+        "empty_call_counts": getattr(session, "empty_call_counts", {}),
+        "call_budget_hits": getattr(session, "call_budget_hits", {}),
+        "empty_breaker_trips": getattr(session, "empty_breaker_trips", {}),
+        "failures": failures,
+        "verdict": (verdict or "")[:500],
+        "max_worker_calls": MAX_WORKER_CALLS,
+    }
+    await session.log(
+        "trajectory summary: "
+        + json.dumps({k: summary[k] for k in
+                      ("calls_per_role", "agent_call_counts",
+                       "empty_call_counts", "call_budget_hits",
+                       "empty_breaker_trips", "failures")})
+    )
+    await session.write_file("trajectory-summary.json",
+                             json.dumps(summary, indent=2))
+    # Full turn-by-turn store, base64 (diagnosis needs reply text; the
+    # summary above only has counts). Small runs only; skip when huge.
+    if store is not None:
+      with open(store.db_path, "rb") as fh:
+        blob = fh.read()
+      if len(blob) <= 2_000_000:
+        await session.write_file(
+            "trajectory-store.db.b64",
+            base64.b64encode(blob).decode(),
+        )
+  except Exception as exc:  # noqa: BLE001 - export must never kill a run
+    try:
+      await session.log(f"trajectory export failed: {exc}")
+    except Exception:  # noqa: BLE001 - logging the failure is best effort too
+      pass
 
 
 async def solve(session):
@@ -807,7 +966,8 @@ async def solve(session):
     summary = await agent(session, work, TOOLS, until(SKELETON_CHECK_LEFT),
                           final=True, store=store, run_id=run_id,
                           role="worker", written=written,
-                          write_state=write_state)
+                          write_state=write_state,
+                          max_calls=SKELETON_CALL_TRIGGER)
     zip_exists = False
     try:
       probe = await session.exec(
@@ -831,12 +991,20 @@ async def solve(session):
       work.append({"role": "user",
                    "content": skeleton_order(SKELETON_TARGET,
                                              block_reads=SKELETON_BLOCK_READS)})
+    # [PLE wind-retry] phase 2 gets whatever is left of the total worker
+    # budget after phase 1 (call-count trigger or time checkpoint).
+    worker_calls_left = max(
+        0,
+        MAX_WORKER_CALLS
+        - getattr(session, "agent_call_counts", {}).get("worker", 0),
+    )
     summary = (
         await agent(session, work, TOOLS, until(CHECK_SHARE), final=True,
                     store=store, run_id=run_id, role="worker",
                     written=written, write_state=write_state,
                     block_reads=(not zip_exists) and SKELETON_BLOCK_READS,
-                    input_paths=input_paths) or summary
+                    input_paths=input_paths,
+                    max_calls=worker_calls_left) or summary
     )
     verdict = ""
     for _ in range(MAX_FIX_ROUNDS):
@@ -854,8 +1022,14 @@ async def solve(session):
           store=store, run_id=run_id, role="verifier", written=written,
       )
       await session.log(f"verifier: {verdict[:1000]}")
-      # PASS alone in any letter case (Markdown emphasis and a full stop aside),
-      # or an empty reply, names no gaps — CHECKED lines before it don't count
+      if not (verdict or "").strip():
+        # [PLE wind-retry] an empty verdict names no gaps AND checks
+        # nothing: it is a gap, not a pass (verdict_is_pass no longer
+        # treats "" as PASS). One fix round gets a concrete prompt.
+        verdict = ("verifier returned no verdict (empty reply) — no"
+                   " deliverable was checked")
+      # PASS alone in any letter case (Markdown emphasis and a full stop aside)
+      # names no gaps — CHECKED lines before it don't count
       if verdict_is_pass(verdict) or not time_for(
           WRAP_UP_SEC
       ):
@@ -910,11 +1084,13 @@ async def solve(session):
       for p in paths:
         store.log_artifact(run_id, p)
       store.end_run(run_id, "done", session.final_message or summary)
+    await _export_trajectory_summary(session, store, run_id, verdict)
     return summary or session.final_message
   except Exception as exc:  # noqa: BLE001 - a harness crash still ends the task cleanly
     if store is not None and run_id is not None:
       store.log_failure(run_id, "harness-error", f"{type(exc).__name__}: {exc}"[:500])
       store.end_run(run_id, "error", session.final_message or "")
+    await _export_trajectory_summary(session, store, run_id, "harness-error")
     raise
 
 
