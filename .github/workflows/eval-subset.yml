@@ -16,11 +16,14 @@
 # Secrets required:
 #   HF_TOKEN        — Hugging Face read token with access to the gated
 #                     dataset google/physical-engineerings-last-exam.
-#   CROWLLM_API_KEY — CrowLLM key 'wowo' (free tier) for the LiteLLM
-#                     proxy (proxy/litellm_config_actions.yaml). The
-#                     Coarena free tier cannot fit one wind-only eval
-#                     (1.06M input tokens vs $5/day, proven 10–11 Dec
-#                     2026). kit-check.yml still uses COARENA_API_KEY
+#   HOWTOFIX_API_KEY — HowToFix key 'wowo' (GLM-5.3-flash, ~$0.98 per
+#                     wind-only run from the $70 prepaid Standard
+#                     credit) for the LiteLLM proxy
+#                     (proxy/litellm_config_actions.yaml). Switched
+#                     from the free CrowLLM nemotron route on fadli's
+#                     explicit order 11 Des 2026 20:11 WIB, after two
+#                     CrowLLM wind runs scored 0,000 (shared lane,
+#                     47% 429). kit-check.yml still uses COARENA_API_KEY
 #                     with proxy/litellm_config.yaml — do not touch it.
 #   JUDGE_*         — judge endpoint for rubric tasks. The subset below is
 #                     `checks`-only, so no judge is needed; leave unset.
@@ -91,15 +94,15 @@ jobs:
           fi
           echo "HF_TOKEN is set (value not printed)."
 
-      - name: Fail fast without the CrowLLM key
+      - name: Fail fast without the HowToFix key
         env:
-          CROWLLM_API_KEY: ${{ secrets.CROWLLM_API_KEY }}
+          HOWTOFIX_API_KEY: ${{ secrets.HOWTOFIX_API_KEY }}
         run: |
-          if [ -z "$CROWLLM_API_KEY" ]; then
-            echo "::error::CROWLLM_API_KEY secret is not set. The eval proxy (proxy/litellm_config_actions.yaml) routes through CrowLLM's free tier. Store the CrowLLM key 'wowo' as the CROWLLM_API_KEY repo secret first. Stopping here on purpose."
+          if [ -z "$HOWTOFIX_API_KEY" ]; then
+            echo "::error::HOWTOFIX_API_KEY secret is not set. The eval proxy (proxy/litellm_config_actions.yaml) routes through HowToFix (glm-5.3-flash). Store the HowToFix key 'wowo' as the HOWTOFIX_API_KEY repo secret first — get it from the HowToFix console (https://howtofix.id). Stopping here on purpose."
             exit 1
           fi
-          echo "CROWLLM_API_KEY is set (value not printed)."
+          echo "HOWTOFIX_API_KEY is set (value not printed)."
 
       - name: Install uv
         uses: astral-sh/setup-uv@v3
@@ -119,7 +122,7 @@ jobs:
 
       - name: Start the model proxy
         env:
-          CROWLLM_API_KEY: ${{ secrets.CROWLLM_API_KEY }}
+          HOWTOFIX_API_KEY: ${{ secrets.HOWTOFIX_API_KEY }}
           LITELLM_DANGEROUSLY_PERMIT_WEAK_OR_UNSET_MASTER_KEY: "true"
         run: |
           setsid nohup "$HOME/.proxy-venv/bin/litellm" --config proxy/litellm_config_actions.yaml \
@@ -157,3 +160,4 @@ jobs:
             ple-kit/runs/
             /tmp/litellm.log
           if-no-files-found: warn
+
