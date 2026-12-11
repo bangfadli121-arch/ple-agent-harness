@@ -33,6 +33,12 @@ model_list:
       model: openai/nemotron-3-ultra-550b-a55b:free
       api_base: https://crowllm.com/v1
       api_key: os.environ/CROWLLM_API_KEY
+      # [PLE wind-retry 11 Des 2026] CrowLLM free cap is 10 req/min
+      # (proven by 913x429 in run 48698669135); stay at 80% of it and
+      # never retry inside LiteLLM — one logical call costs exactly one
+      # upstream attempt (was 3x: num_retries default 2).
+      rpm: 8
+      num_retries: 0
   # Bare name route: the kit's egress proxy strips the `google-cloud/`
   # provider prefix before the request reaches LiteLLM, so LiteLLM sees
   # bare `gemini-3.8-flash` (proven in kit-check run #5). Same target
@@ -42,6 +48,8 @@ model_list:
       model: openai/nemotron-3-ultra-550b-a55b:free
       api_base: https://crowllm.com/v1
       api_key: os.environ/CROWLLM_API_KEY
+      rpm: 8
+      num_retries: 0
 
 general_settings:
   # No master_key on purpose: the kit's secret scan refuses files that look
